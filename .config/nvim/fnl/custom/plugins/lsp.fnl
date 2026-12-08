@@ -4,27 +4,12 @@
                 :SmiteshP/nvim-navic
                 :b0o/schemastore.nvim]
  :config (fn []
-           (let [cmp (require :blink.cmp)
+           ;; Requiring blink.cmp forces lazy to load it (and its plugin/ file,
+           ;; which registers completion capabilities) before servers start.
+           (let [_cmp (require :blink.cmp)
                  navic (require :nvim-navic)
                  data-path (vim.fn.stdpath :data)
                  lazy-path (fn [path] (.. data-path :/lazy/ path))
-                 sysname (. (vim.uv.os_uname) :sysname)
-                 jls-script (lazy-path (if (= sysname :Darwin)
-                                           :jls/dist/lang_server_mac.sh
-                                           :jls/dist/lang_server_linux.sh))
-                 ;; JetBrains kotlin-lsp: prefer `intellij-server` on PATH, otherwise
-                 ;; resolve it next to the (deprecated) `kotlin-lsp` launcher symlink.
-                 kotlin-lsp-cmd (let [direct (vim.fn.exepath :intellij-server)
-                                      launcher (vim.fn.exepath :kotlin-lsp)
-                                      real (and (not= launcher "")
-                                                (vim.uv.fs_realpath launcher))
-                                      bundled (and real
-                                                   (.. (vim.fs.dirname real)
-                                                       :/bin/intellij-server))]
-                                  (if (not= direct "") [direct :--stdio]
-                                      (and bundled (vim.uv.fs_stat bundled))
-                                      [bundled :--stdio]
-                                      [:intellij-server :--stdio]))
                  gradle-ls-bin (lazy-path :vscode-gradle/gradle-language-server/build/install/gradle-language-server/bin/gradle-language-server)
                  gradle-ls-wrapper (.. (vim.fn.stdpath :config)
                                        :/scripts/vscode-gradle-language-server-stdio.js)
@@ -46,20 +31,24 @@
                                                                             ctx
                                                                             config))
                  servers {:fennel_ls {}
+                          ;; clj-kondo linting, cljfmt formatting, refactorings,
+                          ;; and hook/stub configs from deps (e.g. kt-import).
+                          :clojure_lsp {}
                           :csharp_ls {}
-                          :jls {:cmd [jls-script :--status]
-                                :filetypes [:java]
-                                :root_markers [:.git
-                                               :pom.xml
-                                               :build.gradle
-                                               :build.gradle.kts
-                                               :settings.gradle
-                                               :settings.gradle.kts]
-                                :settings {:java {:classPath []
-                                                  :externalDependencies []
-                                                  :trace {:server :off}}}
-                                :init_options {}}
-                          :kotlin_lsp {:cmd kotlin-lsp-cmd}
+                          ;; JetBrains' IntelliJ-based server (`intellij-server` on
+                          ;; PATH; installed from github.com/Kotlin/kotlin-lsp
+                          ;; releases). Same engine as Android Studio for Kotlin
+                          ;; *and* Java: analysis, inspections, formatting, and
+                          ;; the JVM debugger used by nvim-dap (see dap.fnl).
+                          ;; Root = the Gradle settings dir, not the module dir.
+                          :kotlin_lsp {:cmd [:intellij-server :--stdio]
+                                       :filetypes [:kotlin :java]
+                                       :root_markers [[:settings.gradle.kts
+                                                       :settings.gradle]
+                                                      [:pom.xml
+                                                       :build.gradle.kts
+                                                       :build.gradle
+                                                       :workspace.json]]}
                           ; IMPORTANT: For Android projects, ensure ANDROID_HOME is set
                           ; and the project has been built at least once with './gradlew build'
                           :gradle_ls {:cmd [gradle-ls-wrapper gradle-ls-bin]

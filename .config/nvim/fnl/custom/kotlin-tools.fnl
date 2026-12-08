@@ -41,9 +41,7 @@
         (when (text:match "^package%s+")
           (set package-line (- i 1)))
         (when (text:match "^import%s+")
-          (set last-import (- i 1)))
-        (when (text:match "^(class|fun|interface|object|val|var|sealed|data|enum)%s")
-          nil))))
+          (set last-import (- i 1))))))
   (if (>= last-import 0)
       (+ last-import 1)
       (if (>= package-line 0)
@@ -71,6 +69,67 @@
               (tset edit.range "end" {:line insert-line :character 0})
               (table.insert edits edit)))
           edits))))
+
+;; Does the buffer's project configure a Kotlin tool such as "ktlint" or
+;; "ktfmt" (Gradle plugin, Spotless, version catalog, or .editorconfig keys)?
+;; Cached per project root and tool.
+(local mention-cache {})
+
+(fn file-mentions? [path needle]
+  (let [f (io.open path :r)]
+    (if f
+        (let [text (f:read :*a)]
+          (f:close)
+          (not= nil (text:find needle 1 true)))
+        false)))
+
+(fn M.project-uses? [tool ?bufnr]
+  (let [bufnr (or ?bufnr (vim.api.nvim_get_current_buf))
+        path (vim.api.nvim_buf_get_name bufnr)
+        root (and (not= path "")
+                  (vim.fs.root path
+                               [[:settings.gradle.kts :settings.gradle]
+                                [:.editorconfig :.git]]))
+        key (and root (.. root "\0" tool))]
+    (if (not root)
+        false
+        (let [cached (. mention-cache key)]
+          (if (not= cached nil)
+              cached
+              (let [module (or (vim.fs.root path
+                                            [:build.gradle.kts :build.gradle])
+                               root)
+                    candidates [(.. root :/.editorconfig)
+                                (.. root :/build.gradle.kts)
+                                (.. root :/build.gradle)
+                                (.. root :/gradle/libs.versions.toml)
+                                (.. module :/build.gradle.kts)
+                                (.. module :/build.gradle)]
+                    found (accumulate [found false _ file (ipairs candidates)]
+                            (or found (file-mentions? file tool)))]
+                (tset mention-cache key found)
+                found))))))
+
+(fn M.uses-ktlint? [?bufnr]
+  (M.project-uses? :ktlint ?bufnr))
+
+;; Organize imports through kotlin_lsp (IntelliJ's optimizer: removes unused
+;; imports, sorts per the project's code style). Synchronous, for BufWritePre.
+(fn M.organize-imports [bufnr client]
+  (let [params {:textDocument {:uri (vim.uri_from_bufnr bufnr)}
+                :range {:start {:line 0 :character 0}
+                        :end {:line (vim.api.nvim_buf_line_count bufnr)
+                              :character 0}}
+                :context {:diagnostics [] :only [:source.organizeImports]}}
+        res (client:request_sync :textDocument/codeAction params 3000 bufnr)]
+    (each [_ action (ipairs (or (and res res.result) []))]
+      (when action.edit
+        (vim.lsp.util.apply_workspace_edit action.edit client.offset_encoding))
+      ;; The server applies command-based edits via workspace/applyEdit,
+      ;; which request_sync services while it waits.
+      (when action.command
+        (client:request_sync :workspace/executeCommand action.command 3000
+                             bufnr)))))
 
 (fn M.maybe-insert-package [?bufnr]
   (let [bufnr (or ?bufnr (vim.api.nvim_get_current_buf))

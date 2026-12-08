@@ -4,7 +4,7 @@
 (set vim.g.mapleader ",")
 
 ;; Generic mappings
-(keymap.set :n :Q :<nop>)
+;; NOTE: Q is the builtin multicursor toggle since 0.13 (:h multicursor)
 (keymap.set :n :<space> :<nop> {:noremap true})
 
 ;; Escape terminal mode with <C-\><C-n>

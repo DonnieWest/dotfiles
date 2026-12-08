@@ -54,13 +54,25 @@
                                                     :*.js
                                                     :*.jsx
                                                     :*.ts
-                                                    :*.tsx]
+                                                    :*.tsx
+                                                    :*.kt
+                                                    :*.kts]
                                           :callback (fn []
                                                       (let [names []]
                                                         (when (= vim.bo.filetype
                                                                  :fennel)
                                                           (table.insert names
                                                                         :fennel))
+                                                        ;; ktlint only for projects that use it;
+                                                        ;; kotlin_lsp provides the IDE inspections
+                                                        (when (and (= vim.bo.filetype
+                                                                      :kotlin)
+                                                                   (= (vim.fn.executable :ktlint)
+                                                                      1)
+                                                                   ((. (require :custom.kotlin-tools)
+                                                                       :uses-ktlint?)))
+                                                          (table.insert names
+                                                                        :ktlint))
                                                         (when (vim.tbl_contains [:javascript
                                                                                  :javascriptreact
                                                                                  :typescript

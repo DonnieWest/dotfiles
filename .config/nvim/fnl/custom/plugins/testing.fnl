@@ -10,15 +10,16 @@
         :<leader>tx]
  :dependencies [:nvim-neotest/neotest-jest
                 :marilari88/neotest-vitest
-                :rcasia/neotest-java
                 :nvim-neotest/nvim-nio
                 :nvim-lua/plenary.nvim
                 :nvim-treesitter/nvim-treesitter]
  :config (fn []
            (let [neotest (require :neotest)]
+             ;; Kotlin/Java (JVM + Android): discovery via kotlin_lsp, runs
+             ;; via Gradle; see fnl/custom/neotest-intellij.fnl
              (neotest.setup {:adapters [(require :neotest-jest)
                                         (require :neotest-vitest)
-                                        (require :neotest-java)]
+                                        (require :custom.neotest-intellij)]
                              :icons {:passed "✓"
                                      :running "●"
                                      :failed "✗"

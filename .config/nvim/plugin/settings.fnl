@@ -25,23 +25,16 @@
 (set opt.linebreak true)
 (set opt.more false)
 (set opt.foldmethod :manual)
-(set opt.background :dark)
 (set opt.scrolloff 10)
-(set opt.laststatus 2)
-(set opt.hidden true)
 (set opt.number true)
-(set opt.wrapscan true)
-(set opt.incsearch true)
+(set opt.list true)
 (set opt.ignorecase true)
 (set opt.smartcase true)
 (set opt.infercase true)
 (set opt.showmatch true)
 (set opt.autowrite true)
 (set opt.shiftround true)
-(set opt.magic true)
-(set opt.autoread true)
 (set opt.expandtab true)
-(set opt.showcmd true)
 (set opt.undofile true)
 (set opt.undodir (.. (vim.fn.stdpath :data) :/undo)) ;; Persistent undo directory
 (set opt.secure true)
@@ -49,9 +42,8 @@
 (set opt.splitbelow true)
 (set opt.splitright true)
 
-;; Window-local settings
-(set vim.w.number true)
-(set vim.w.list true)
+;; Default border for all floating windows (LSP hover, diagnostics, etc.)
+(set opt.winborder :rounded)
 
 ;; List characters and indentation
 (set vim.o.listchars "tab:»·,trail:·,nbsp:·")
@@ -72,7 +64,12 @@
 (vim.cmd "set nowb")
 (vim.cmd "set nofoldenable")
 (vim.cmd "set noshowmode")
-(vim.cmd "set nobackup")
+
+;; Experimental redesigned message/cmdline UI (no "Press ENTER" prompts,
+;; cmdline highlighting, :messages pager). See :h ui2
+(let [(ok ui2) (pcall require :vim._core.ui2)]
+  (when ok
+    (ui2.enable {})))
 
 ;; Use ripgrep if available
 (when (> (vim.fn.executable :rg) 0)

@@ -280,6 +280,15 @@
              (link-groups [:Type :Typedef :Structure :Tag] :GothamSyntaxType)
              (link-groups [:Function] :GothamSyntaxDefinition)
              (link-groups [:Comment] :GothamSyntaxComment)
+             ;; rainbow-delimiters (lisps only; see rainbow.fnl). Bright,
+             ;; well-separated palette colors so nesting depth reads at a glance.
+             (each [group color (pairs {:RainbowDelimiterBlue palette.cool_bright
+                                        :RainbowDelimiterYellow palette.warm
+                                        :RainbowDelimiterGreen palette.ok
+                                        :RainbowDelimiterViolet palette.purple
+                                        :RainbowDelimiterOrange palette.keyword
+                                        :RainbowDelimiterCyan palette.member})]
+               (set-hl group {:fg color}))
              ;; Modern Tree-sitter captures. Explicitly map specific captures so
              ;; Neovim's built-in links cannot reintroduce Base16 slot drift.
              (link-groups ["@variable"

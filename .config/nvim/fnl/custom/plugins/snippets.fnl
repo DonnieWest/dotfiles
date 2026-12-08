@@ -1,12 +1,11 @@
 ;; nvim-scissors - Snippet management UI
-;; Visual editor for creating and managing custom snippets
+;; Visual editor for creating and managing custom snippets.
+;; Snippets in stdpath('config')/snippets are loaded by blink.cmp's builtin
+;; `snippets` source (expanded via vim.snippet); scissors hot-reloads them there.
 {1 :chrisgrieser/nvim-scissors
- :dependencies [:L3MON4D3/LuaSnip :nvim-telescope/telescope.nvim]
+ :dependencies [:nvim-telescope/telescope.nvim]
  :config (fn []
-           (let [scissors (require :scissors)
-                 vscode-loader (. (require :luasnip.loaders.from_vscode)
-                                  :lazy_load)]
-             (vscode-loader {:paths [(.. (vim.fn.stdpath :config) :/snippets)]})
+           (let [scissors (require :scissors)]
              (scissors.setup {:snippetDir (.. (vim.fn.stdpath :config)
                                               :/snippets)
                               :editSnippetPopup {:height 0.4

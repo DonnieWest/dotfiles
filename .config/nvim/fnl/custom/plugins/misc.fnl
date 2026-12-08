@@ -73,11 +73,9 @@
  {1 :kristijanhusak/vim-dadbod-ui
   :cmd [:DBUI :DBUIToggle]
   :dependencies [:tpope/vim-dadbod]}
- ;; Clojure
- {1 :dmac/vim-cljfmt :ft :clojure}
+ ;; Clojure (formatting comes from clojure-lsp's cljfmt; see lsp.fnl)
  {1 :clojure-vim/clojure.vim :ft :clojure}
- ;; Lisp
- {1 :dundalek/parpar.nvim :ft [:clojure :fennel :lisp :scheme] :opts {}}
+ ;; Lisp structural editing (parinfer + paredit) lives in parpar.fnl
  ;; Fennel
  {1 :Olical/fennel.vim :ft :fennel}
  {1 :tris203/precognition.nvim

@@ -8,7 +8,14 @@
                      :typescript
                      :typescriptreact
                      :typescript.tsx
-                     :tsx]]
+                     :tsx
+                     ;; No treesitter indent queries for lisps; keep the
+                     ;; ftplugin indentexpr (clojure.vim / fennel.vim), which
+                     ;; parinfer smart mode relies on when opening new lines.
+                     :clojure
+                     :fennel
+                     :lisp
+                     :scheme]]
     (when (not= filetype :markdown)
       (let [(ok _) (pcall vim.treesitter.start bufnr)]
         (when (and ok (not (vim.tbl_contains skip-indent filetype)))

@@ -91,22 +91,14 @@
                   dap.configurations.javascript)
              (set dap.configurations.javascriptreact
                   dap.configurations.javascript)
-             ;; Java/Android debugging via the jls debug adapter (attach only)
-             (let [sysname (. (vim.uv.os_uname) :sysname)
-                   adapter (.. (vim.fn.stdpath :data) :/lazy/jls/dist/
-                               (if (= sysname :Darwin)
-                                   :debug_adapter_mac.sh
-                                   :debug_adapter_linux.sh))
-                   gradle-root (fn []
+             ;; Java/Kotlin/Android debugging via the IntelliJ JVM debugger that
+             ;; ships inside kotlin_lsp (intellij-server): the LSP command
+             ;; `start_debug_server` opens a DAP socket (adapter id intellij_jvm).
+             (let [gradle-root (fn []
                                  (nearest-root [:settings.gradle
                                                 :settings.gradle.kts
                                                 :pom.xml
                                                 :.git]))
-                   source-roots (fn []
-                                  (let [root (gradle-root)]
-                                    (vim.fn.glob (.. root
-                                                     "/**/src/*/{java,kotlin}")
-                                                 false true)))
                    ask-port (fn []
                               (let [port (vim.fn.input "Port: " :5005)]
                                 (or (tonumber port) 5005)))
@@ -142,18 +134,40 @@
                                           (.. "tcp:" port)
                                           (.. "jdwp:" pid)])
                                     port))]
-               (set dap.adapters.java {:type :executable :command adapter})
+               (set dap.adapters.intellij_jvm
+                    (fn [callback _config]
+                      (let [client (or (. (vim.lsp.get_clients {:bufnr 0
+                                                                :name :kotlin_lsp})
+                                          1)
+                                       (. (vim.lsp.get_clients {:name :kotlin_lsp})
+                                          1))]
+                        (if (not client)
+                            (vim.notify "kotlin_lsp is not running: open a Kotlin/Java file of the project first"
+                                        vim.log.levels.ERROR {:title :DAP})
+                            (client:request :workspace/executeCommand
+                                            {:command :start_debug_server
+                                             :arguments []}
+                                            (fn [err port]
+                                              (if (or err (not port))
+                                                  (vim.notify (.. "start_debug_server failed: "
+                                                                  (vim.inspect err))
+                                                              vim.log.levels.ERROR
+                                                              {:title :DAP})
+                                                  (callback {:type :server
+                                                             :host "127.0.0.1"
+                                                             : port
+                                                             :id :intellij_jvm}))))))))
                (set dap.configurations.java
-                    [{:type :java
+                    [{:type :intellij_jvm
                       :request :attach
                       :name "Attach to JVM (port)"
-                      :port ask-port
-                      :sourceRoots source-roots}
-                     {:type :java
+                      :host "127.0.0.1"
+                      :port ask-port}
+                     {:type :intellij_jvm
                       :request :attach
                       :name "Attach to Android app (adb jdwp)"
-                      :port android-port
-                      :sourceRoots source-roots}])
+                      :host "127.0.0.1"
+                      :port android-port}])
                (set dap.configurations.kotlin dap.configurations.java))
              ;; Keybindings
              ;; F-keys for debugging

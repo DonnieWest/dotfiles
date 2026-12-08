@@ -99,14 +99,37 @@
                (set-inlay-hint-highlight))
              (vim.diagnostic.config {:virtual_text false
                                      :virtual_lines {:current_line true}})
+             ;; Native LSP progress (replaces fidget.nvim): emit progress
+             ;; messages, shown by ui2 and as terminal OSC 9;4 progress bars.
+             (vim.api.nvim_create_autocmd :LspProgress
+                                          {:group (vim.api.nvim_create_augroup :custom_lsp_progress
+                                                                               {})
+                                           :callback (fn [ev]
+                                                       (let [value ev.data.params.value]
+                                                         (when (= (type value)
+                                                                  :table)
+                                                           (vim.api.nvim_echo [[(or value.message
+                                                                                    value.title
+                                                                                    :done)]]
+                                                                              false
+                                                                              {:id (.. :lsp.
+                                                                                       ev.data.client_id
+                                                                                       "."
+                                                                                       (tostring ev.data.params.token))
+                                                                               :kind :progress
+                                                                               :source :vim.lsp
+                                                                               :title value.title
+                                                                               :status (if (= value.kind
+                                                                                              :end)
+                                                                                           :success
+                                                                                           :running)
+                                                                               :percent value.percentage}))))})
              (vim.api.nvim_create_autocmd :LspAttach
                                           {:callback (fn [args]
                                                        (local bufnr args.buf)
                                                        (local client
                                                               (assert (vim.lsp.get_client_by_id args.data.client_id)
                                                                       "must have valid client"))
-                                                       (set vim.opt_local.omnifunc
-                                                            "v:lua.vim.lsp.omnifunc")
                                                        (local map
                                                               (fn [lhs
                                                                    rhs
@@ -150,9 +173,6 @@
                                                        (map "<c-]>"
                                                             vim.lsp.buf.definition
                                                             "LSP definition")
-                                                       (map :K
-                                                            vim.lsp.buf.hover
-                                                            "LSP hover")
                                                        (vim.lsp.inlay_hint.enable true
                                                                                   {: bufnr})
                                                        (map :<c-k>
@@ -162,27 +182,49 @@
                                                             #((. (require :telescope.builtin)
                                                                  :lsp_workspace_symbols))
                                                             "LSP workspace symbols")
-                                                       (map :gT
-                                                            vim.lsp.buf.type_definition
-                                                            "LSP type definition")
-                                                       (map :grn
-                                                            vim.lsp.buf.rename
-                                                            "LSP rename")
-                                                       (map :gra
-                                                            vim.lsp.buf.code_action
-                                                            "LSP code action")
+                                                       ;; Builtin defaults (no mapping needed):
+                                                       ;; K hover, grn rename, gra code action,
+                                                       ;; grt type definition, gri implementation,
+                                                       ;; grx codelens, gO symbols, i_CTRL-S signature
                                                        (map :g0
                                                             #((. (require :telescope.builtin)
                                                                  :lsp_document_symbols))
                                                             "LSP document symbols")
+                                                       ;; Kotlin/Java: organize imports on save
+                                                       ;; (disable: vim.g.organize_imports_on_save = false)
                                                        (when (= client.name
-                                                                :jls)
-                                                         (map :<leader>jla
-                                                              vim.lsp.buf.code_action
-                                                              "jls code action")))})
+                                                                :kotlin_lsp)
+                                                         (let [organize #((. (require :custom.kotlin-tools)
+                                                                             :organize-imports)
+                                                                          bufnr
+                                                                          client)]
+                                                           (vim.api.nvim_buf_create_user_command bufnr
+                                                                                                 :OrganizeImports
+                                                                                                 organize
+                                                                                                 {:desc "Organize imports (kotlin_lsp)"})
+                                                           (vim.api.nvim_create_autocmd :BufWritePre
+                                                                                        {:buffer bufnr
+                                                                                         :group (vim.api.nvim_create_augroup (.. :custom_organize_imports_
+                                                                                                                                 bufnr)
+                                                                                                                             {})
+                                                                                         :callback #(when (not= vim.g.organize_imports_on_save
+                                                                                                                false)
+                                                                                                      (organize))})))
+                                                       ;; Format Clojure on save with clojure-lsp
+                                                       ;; (cljfmt, honouring the project's .cljfmt.edn).
+                                                       (when (= client.name
+                                                                :clojure_lsp)
+                                                         (vim.api.nvim_create_autocmd :BufWritePre
+                                                                                      {:buffer bufnr
+                                                                                       :group (vim.api.nvim_create_augroup (.. :custom_clojure_lsp_format_
+                                                                                                                               bufnr)
+                                                                                                                           {})
+                                                                                       :callback #(vim.lsp.buf.format {: bufnr
+                                                                                                                       :id client.id
+                                                                                                                       :timeout_ms 3000})})))})
+             ;; blink.cmp's plugin/ file already merges its capabilities into
+             ;; vim.lsp.config('*'), so no per-server capabilities are needed.
              (each [server config (pairs servers)]
-               (set config.capabilities
-                    (cmp.get_lsp_capabilities config.capabilities))
                (vim.lsp.config server
                                (vim.tbl_extend :force config
                                                {:on_attach on-attach}))

@@ -18,7 +18,11 @@
                                (cmp.hide_documentation))
                              {:silent false})))
  :opts {:appearance {:nerd_font_variant :mono :use_nvim_cmp_as_default true}
-        :cmdline {:completion {:menu {:auto_show true}}
+        ;; Cmdline items are all kind "Property", so drop the kind columns there
+        :cmdline {:completion {:menu {:auto_show true
+                                      :draw {:columns [{1 :label
+                                                        2 :label_description
+                                                        :gap 1}]}}}
                   :keymap {:<Tab> [:show_and_insert_or_accept_single
                                    :select_next]
                            :<Up> [:select_prev :fallback]

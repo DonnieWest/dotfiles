@@ -68,16 +68,15 @@
 (vim.api.nvim_create_user_command :StripTrailingWhitespace
                                   stripTrailingWhitespace {})
 
-(vim.api.nvim_create_autocmd [:BufWritePost]
-                             {:pattern :init.vim :command "source $MYVIMRC"})
+;; Config reloading: use :restart (or ZR), which keeps the session.
+;; External file changes: 'autoread' uses file watchers since 0.13.
 
 (vim.api.nvim_create_autocmd [:VimResized] {:command "wincmd ="})
 
-(vim.api.nvim_create_autocmd [:FocusGained] {:command :checktime})
-
-(vim.api.nvim_create_autocmd [:TextYankPost]
-                             {:callback #(vim.highlight.on_yank {:higroup :IncSearch
-                                                                 :timeout 100})})
+;; Briefly highlight yanked and put text
+(vim.api.nvim_create_autocmd [:TextYankPost :TextPutPost]
+                             {:callback #(vim.hl.hl_op {:higroup :IncSearch
+                                                        :timeout 100})})
 
 ;; Restore previous cursor permission
 (vim.api.nvim_create_autocmd [:BufReadPost]

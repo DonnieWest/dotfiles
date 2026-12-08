@@ -24,8 +24,10 @@
                                    :project.clj]))]
         (when root
           (tset root-cache directory root))
-        (when (and root (not= root (vim.fn.getcwd -1 0)))
-          (vim.cmd.lcd (vim.fn.fnameescape root)))))))
+        ;; :bcd (0.13) scopes the directory to this buffer only, instead of
+        ;; :lcd which sticks to the window and leaks into other buffers.
+        (when (and root (not= root (vim.fn.getcwd)))
+          (vim.cmd.bcd (vim.fn.fnameescape root)))))))
 
 {1 :folke/snacks.nvim
  :lazy false

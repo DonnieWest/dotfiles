@@ -37,6 +37,7 @@ sketchybar \
   label.padding_right=2 \
   --remove aerospace.workspaces \
   --add event aerospace_workspace_change \
+  --add event nape_status_changed \
   --add item aerospace.watcher left \
   --set aerospace.watcher \
     drawing=off \
@@ -50,13 +51,25 @@ sketchybar \
     icon= \
     icon.padding_left=8 icon.padding_right=4 \
     label.padding_left=2 label.padding_right=8 \
-  --add item memory right \
-  --set memory \
-    update_freq=60 \
-    script="$PLUGIN_DIR/memory.sh" \
-    icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
+  --add item nape right \
+  --set nape \
+    drawing=off \
+    update_freq=0 \
+    script="$PLUGIN_DIR/nape.sh" \
+    icon.drawing=off \
+    background.drawing=off \
+    label.padding_left=0 label.padding_right=8 \
+  --subscribe nape nape_status_changed \
+  --add item nape_icon right \
+  --set nape_icon \
+    drawing=off \
+    width=28 \
+    icon.drawing=off label.drawing=off \
+    background.drawing=on \
+    background.color=0x00000000 \
+    background.image="$CONFIG_DIR/assets/keychron_nape_0.png" \
+    background.image.drawing=on \
+    background.image.scale=0.027 \
   --add item volume right \
   --set volume \
     updates=on \
@@ -120,3 +133,4 @@ done
 
 "$PLUGIN_DIR/aerospace_workspaces.sh"
 NAME=volume SENDER=forced "$PLUGIN_DIR/volume.sh"
+"$PLUGIN_DIR/nape_watch.sh"

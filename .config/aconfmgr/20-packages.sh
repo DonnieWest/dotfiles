@@ -660,7 +660,6 @@ CreateLink /etc/systemd/system/graphical.target.wants/logid.service /usr/lib/sys
 CopyFile /etc/systemd/system/home-igneo676-Music.automount
 CopyFile /etc/systemd/system/home-igneo676-Music.mount
 CopyFile /etc/systemd/system/iwd.service.d/iwd_override.conf
-CopyFile /etc/systemd/system/kmonad.service
 CreateLink /etc/systemd/system/local-fs.target.wants/ananicy-cpp.service /usr/lib/systemd/system/ananicy-cpp.service
 CreateLink /etc/systemd/system/multi-user.target.wants/auto-cpufreq.service /usr/lib/systemd/system/auto-cpufreq.service
 CreateLink /etc/systemd/system/multi-user.target.wants/avahi-daemon.service /usr/lib/systemd/system/avahi-daemon.service
@@ -669,7 +668,6 @@ CreateLink /etc/systemd/system/multi-user.target.wants/dhcpcd.service /usr/lib/s
 CreateLink /etc/systemd/system/multi-user.target.wants/earlyoom.service /usr/lib/systemd/system/earlyoom.service
 CreateLink /etc/systemd/system/multi-user.target.wants/home-igneo676-Music.automount /etc/systemd/system/home-igneo676-Music.automount
 CreateLink /etc/systemd/system/multi-user.target.wants/iwd.service /usr/lib/systemd/system/iwd.service
-CreateLink /etc/systemd/system/multi-user.target.wants/kmonad.service /etc/systemd/system/kmonad.service
 CreateLink /etc/systemd/system/multi-user.target.wants/lm_sensors.service /usr/lib/systemd/system/lm_sensors.service
 CreateLink /etc/systemd/system/multi-user.target.wants/ollama.service /usr/lib/systemd/system/ollama.service
 CreateLink /etc/systemd/system/multi-user.target.wants/power-options.service /usr/lib/systemd/system/power-options.service

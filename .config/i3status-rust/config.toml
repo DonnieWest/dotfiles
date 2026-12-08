@@ -45,7 +45,8 @@ interval = 5
 [[block]]
 block = "custom"
 command = "/home/igneo676/.config/i3status-rust/nape-status.sh"
-interval = 2
+interval = 1
+hide_when_empty = true
 
 [[block]]
 block = "github"

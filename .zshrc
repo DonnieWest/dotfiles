@@ -453,14 +453,21 @@ findAlias() {
   PS4='+%x:%I>' zsh -i -x -c '' |& grep $1
 }
 
-# launch-emulator() {
-#   emulator=$(ls ~/.android/avd | grep avd | sed 's/\.avd//g' | fzf)
-#   if [ "x$emulator" != "x" ]
-#   then
-#     echo "Launching $emulator"
-#     QT_QPA_PLATFORM=xcb emulator @$emulator &!
-#   fi
-# }
+# Start an AVD headless and mirror it with scrcpy: a native Wayland window.
+# (The emulator's own window is X11-only; for its side panel, start it with
+# QT_QPA_PLATFORM=xcb or set QT_QPA_PLATFORM="wayland-egl;xcb" globally.)
+launch-emulator() {
+  local avd serial s
+  avd=$(android --no-metrics emulator list | fzf) || return
+  [ -n "$avd" ] || return
+  echo "Launching $avd (headless, mirrored with scrcpy)"
+  android --no-metrics emulator start --headless "$avd" || return
+  for s in $(adb devices | awk '/^emulator-[0-9]+\tdevice/ {print $1}'); do
+    [ "$(adb -s "$s" emu avd name | head -1 | tr -d '\r')" = "$avd" ] && serial=$s
+  done
+  [ -n "$serial" ] || { echo "Couldn't find $avd in adb devices" >&2; return 1; }
+  setsid scrcpy -s "$serial" --window-title "$avd" </dev/null >/dev/null 2>&1 &!
+}
 
 unmount_drives() {
   local drive
@@ -835,19 +842,94 @@ fi
 # Command-not-found handler - suggests packages for missing commands
 [[ -f /usr/share/doc/pkgfile/command-not-found.zsh ]] && source /usr/share/doc/pkgfile/command-not-found.zsh
 
-# Zoxide - smarter directory navigation with frecency
+# Zoxide - smarter directory navigation with frecency.
+# Initialised eagerly: it learns directories through a cd hook, which a lazy
+# wrapper only installs after the first `z`, so most cds went unrecorded.
 if command -v zoxide >/dev/null 2>&1; then
-  z() {
-    unset -f z zi
-    eval "$(zoxide init zsh)"
-    z "$@"
-  }
-  zi() {
-    unset -f z zi
-    eval "$(zoxide init zsh)"
-    zi "$@"
-  }
+  eval "$(zoxide init zsh)"
 fi
+
+# fzf shell integration: Ctrl-R fuzzy history, Ctrl-T insert file paths,
+# Alt-C cd into a subdirectory, and `**<Tab>` fuzzy completion.
+if command -v fzf >/dev/null 2>&1; then
+  export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+  export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:200 {}'"
+  export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+  export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {}'"
+  source <(fzf --zsh)
+fi
+
+# Drop duplicate PATH entries (several dirs are added more than once above)
+typeset -U path PATH
+
+# Per-project JDK from .sdkmanrc ("java=21" or an exact SDKMAN id), applied to
+# this shell only: the global ~/.sdkman/candidates/java/current symlink is
+# never touched and stays the default outside such projects. JDKs are looked
+# up in SDKMAN, then /usr/lib/jvm (Arch), then macOS JavaVirtualMachines.
+_jdk_default_home=$JAVA_HOME
+_jdk_active=""
+_jdk_active_home=""
+
+_jdk_resolve() {
+  local want=$1 major dir
+  local -a found
+  [[ -x $SDKMAN_DIR/candidates/java/$want/bin/java ]] && { print -r -- $SDKMAN_DIR/candidates/java/$want; return }
+  [[ -x /usr/lib/jvm/$want/bin/java ]] && { print -r -- /usr/lib/jvm/$want; return }
+  # Not installed exactly (e.g. a teammate's 21.0.5-tem): use the same major,
+  # newest SDKMAN build first, then plain OpenJDK, then other vendors
+  major=${want%%[.+-]*}
+  [[ $major == <-> ]] || return 1
+  found=(
+    $SDKMAN_DIR/candidates/java/${major}(.|+|-)*(N/nOn)
+    /usr/lib/jvm/java-${major}-openjdk(N/)
+    /usr/lib/jvm/java-${major}-*(N/)
+    /Library/Java/JavaVirtualMachines/*-${major}(.|+|-)#*.jdk/Contents/Home(N/)
+  )
+  for dir in $found; do
+    [[ -x $dir/bin/java ]] && { print -r -- $dir; return }
+  done
+  return 1
+}
+
+_jdk_auto_env() {
+  local dir=$PWD rc="" want="" home=""
+  while true; do
+    [[ -f $dir/.sdkmanrc ]] && { rc=$dir/.sdkmanrc; break }
+    [[ $dir == / ]] && break
+    dir=${dir:h}
+  done
+  [[ -n $rc ]] && want=$(sed -n 's/^[[:space:]]*java[[:space:]]*=[[:space:]]*//p' $rc | head -1 | tr -d '[:space:]')
+  [[ $want == $_jdk_active ]] && return
+  [[ -n $_jdk_active_home ]] && path=(${path:#$_jdk_active_home/bin})
+  _jdk_active=$want
+  _jdk_active_home=""
+  if [[ -n $want ]] && home=$(_jdk_resolve $want); then
+    export JAVA_HOME=$home
+    path=($home/bin $path)
+    _jdk_active_home=$home
+    print -P "%F{cyan}☕ JDK $want ($home)%f"
+  else
+    [[ -n $want ]] && print -u2 "jdk: $rc asks for java=$want, which isn't installed (see jdk-pin)"
+    export JAVA_HOME=$_jdk_default_home
+  fi
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd _jdk_auto_env
+_jdk_auto_env
+
+# jdk-pin [version]: pin this directory's JDK in .sdkmanrc (e.g. `jdk-pin 21`);
+# without an argument, list the JDKs that can be pinned.
+jdk-pin() {
+  if [[ -z $1 ]]; then
+    print -l -- $SDKMAN_DIR/candidates/java/*~*/current(N/:t) /usr/lib/jvm/java-*(N/:t)
+    return
+  fi
+  local home
+  home=$(_jdk_resolve $1) || { print -u2 "jdk-pin: no installed JDK matches '$1'"; return 1 }
+  print -r -- "java=$1" > .sdkmanrc
+  _jdk_active=""
+  _jdk_auto_env
+}
 
 ## Android Dev CLI
 # All Android functionality has been moved to 'adc' (Android Dev CLI)

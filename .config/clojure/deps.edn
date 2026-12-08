@@ -37,9 +37,10 @@
 
  :aliases {:outdated {:extra-deps {com.github.liquidz/antq {:mvn/version "RELEASE"}}
                       :main-opts ["-m" "antq.core"]}
-           :new {:extra-deps {com.github.seancorfield/deps-new
-                              {:mvn/version "RELEASE"}}
-                 :exec-fn clj-new/create
+           ;; deps-new is a git dep (same as the installed `clojure -Tnew` tool)
+           :new {:extra-deps {io.github.seancorfield/deps-new
+                              {:git/tag "v0.4.13" :git/sha "879c4eb"}}
+                 :exec-fn org.corfield.new/create
                  :exec-args {:template "app"}}
            :nREPL
            {:extra-deps

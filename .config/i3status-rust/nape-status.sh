@@ -6,10 +6,6 @@ VID_PID='HID_ID=0003:00003434:00000440'
 USAGE_DESCRIPTOR='0660ff0961' # Usage page FF60, usage 61
 ICON_BASE=$((16#E900))
 
-unavailable() {
-    printf 'Nape: %s\n' "$1"
-}
-
 find_nape_hidraw() {
     local sysdev descriptor
     for sysdev in /sys/class/hidraw/hidraw*; do
@@ -54,19 +50,19 @@ main() {
     local hidraw orientation_step orientation slot dpi_response dpi icon_escape
     local -a orientation_reply slot_reply dpi_reply
 
-    hidraw=$(find_nape_hidraw) || { unavailable 'device not found'; return; }
+    # Empty output lets i3status-rust hide the block while the device is absent.
+    hidraw=$(find_nape_hidraw) || return 0
     if ! exec 3<> "$hidraw"; then
-        unavailable 'device cannot be opened'
         return
     fi
     trap 'exec 3>&-' EXIT
 
-    orientation_reply=($(query 32)) || { unavailable 'query failed'; return; }
-    slot_reply=($(query 33)) || { unavailable 'query failed'; return; }
+    orientation_reply=($(query 32)) || return
+    slot_reply=($(query 33)) || return
     orientation_step=$((orientation_reply[2] % 8))
     orientation=$((orientation_step * 45))
     slot=${slot_reply[2]}
-    dpi_response=$(query 36 "$slot") || { unavailable 'query failed'; return; }
+    dpi_response=$(query 36 "$slot") || return
     dpi_reply=($dpi_response)
     dpi=$((dpi_reply[2] + (dpi_reply[3] << 8)))
 

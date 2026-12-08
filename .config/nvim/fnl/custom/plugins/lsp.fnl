@@ -85,18 +85,6 @@
                              (when client.server_capabilities.documentSymbolProvider
                                (navic.attach client bufnr)))]
              (set vim.g.navic_silence true)
-             (let [set-inlay-hint-highlight (fn []
-                                              (let [comment-fg (. (vim.api.nvim_get_hl 0
-                                                                                       {:name :Comment
-                                                                                        :link false})
-                                                                  :fg)]
-                                                (vim.api.nvim_set_hl 0
-                                                                     :LspInlayHint
-                                                                     {:fg comment-fg
-                                                                      :italic true})))]
-               (vim.api.nvim_create_autocmd :ColorScheme
-                                            {:callback set-inlay-hint-highlight})
-               (set-inlay-hint-highlight))
              (vim.diagnostic.config {:virtual_text false
                                      :virtual_lines {:current_line true}})
              ;; Native LSP progress (replaces fidget.nvim): emit progress

@@ -3,7 +3,7 @@ set hintnames short
 set hintdelay 100
 set tabopenpos last
 set relatedopenpos last
-set newtab about:blank
+" unset newtab
 
 set allowautofocus false
 seturl ^https://docs.google.com/ preventautofocusjackhammer true
@@ -42,8 +42,14 @@ bind x tabclose
 bind t tabopen
 
 " Match the faster qutebrowser scroll feel.
-bind j scrollline 30
-bind k scrollline -30
+bind j scrollline 20
+bind k scrollline -20
+
+" Use Tridactyl's find mode instead of Firefox's native quick-find bar.
+bind / fillcmdline find -r
+bind ? fillcmdline find -r --reverse
+bind n findnext --search-from-view
+bind N findnext --search-from-view --reverse
 
 " Match your qutebrowser hinting habits.
 bind F hint -b

@@ -1,0 +1,56 @@
+/*
+ * Tridactyl theme mirroring ~/.config/qutebrowser/config.py (Gotham-Noir-Ultra).
+ * Load with `colourscheme qute` (requires the Tridactyl native messenger).
+ */
+:root {
+    --qb-bg: #03090e;
+    --qb-alt: #0c2132;
+    --qb-sel: #1e425a;
+    --qb-fg: #e6f9f7;
+    --qb-accent: #8be9fd;
+    --qb-green: #50fa7b;
+    --qb-orange: #ffb86c;
+
+    --tridactyl-fg: var(--qb-fg);
+    --tridactyl-bg: var(--qb-bg);
+    --tridactyl-scrollbar-color: var(--qb-sel) var(--qb-bg);
+
+    /* command line = statusbar.command.* */
+    --tridactyl-cmdl-fg: var(--qb-fg);
+    --tridactyl-cmdl-bg: var(--qb-bg);
+
+    /* completion = completion.* (category headers, odd/even rows) */
+    --tridactyl-header-first-bg: var(--qb-sel);
+    --tridactyl-header-second-bg: var(--qb-alt);
+    --tridactyl-header-third-bg: var(--qb-bg);
+    --tridactyl-cmplt-border-top: 1px solid var(--qb-sel);
+
+    --tridactyl-url-fg: var(--qb-green);
+    --tridactyl-url-bg: var(--qb-bg);
+
+    --tridactyl-of-fg: var(--qb-orange);
+    --tridactyl-of-bg: var(--qb-alt);
+
+    /* hints = hints.* (bg rgba(3,9,14,90%), fg accent, match fg green) */
+    --tridactyl-hintspan-fg: var(--qb-accent);
+    --tridactyl-hintspan-bg: rgba(3, 9, 14, 0.9);
+
+    --tridactyl-hint-active-fg: var(--qb-green);
+    --tridactyl-hint-active-bg: var(--qb-sel);
+    --tridactyl-hint-active-outline: 1px solid var(--qb-green);
+
+    --tridactyl-hint-bg: rgba(30, 66, 90, 0.35);
+    --tridactyl-hint-outline: 1px solid var(--qb-sel);
+
+    --tridactyl-highlight-box-bg: var(--qb-sel);
+    --tridactyl-highlight-box-fg: var(--qb-fg);
+
+    --tridactyl-font-family: "Victor Mono SemiBold", "Victor Mono", monospace;
+}
+
+:root.TridactylOwnNamespace {
+    scrollbar-color: var(--tridactyl-scrollbar-color);
+    scrollbar-width: thin;
+}
+
+:root.TridactylOwnNamespace a { color: var(--qb-accent); }

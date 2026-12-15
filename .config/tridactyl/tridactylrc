@@ -1,4 +1,4 @@
-set hintfiltermode vimperator-reflow
+" qutebrowser uses letter hints (no text filtering)
 set hintnames short
 set hintdelay 100
 set tabopenpos last
@@ -54,6 +54,31 @@ bind N findnext --search-from-view --reverse
 " Match your qutebrowser hinting habits.
 bind F hint -b
 bind ;b hint -W tabopen
+
+" qutebrowser: J = next tab, K = previous tab (tridactyl defaults are swapped).
+bind J tabnext
+bind K tabprev
+
+" qutebrowser: go/gO edit the current URL, O opens a new tab.
+bind go current_url open
+bind gO current_url tabopen
+bind o fillcmdline open
+bind O fillcmdline tabopen
+bind T fillcmdline tab
+
+" qutebrowser defaults: Brave as default search, letter hints, smooth scrolling.
+set searchengine brave
+set hintchars asdfghjkl
+set smoothscroll true
+
+" Gotham-Noir-Ultra theme (~/.config/tridactyl/themes/qute.css), same palette as qutebrowser.
+colourscheme qute
+
+" qutebrowser's :mpv alias (view_in_mpv), :ep quickmark.
+command mpv composite get_current_url | exclaim_quiet mpv --force-window --no-terminal --keep-open=yes --ytdl
+
+" qutebrowser-like statusbar mode indicator.
+set modeindicator true
 
 " Simple ex aliases similar to qutebrowser.
 command q tabclose

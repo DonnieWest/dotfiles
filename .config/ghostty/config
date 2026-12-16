@@ -3,6 +3,7 @@ theme = gotham-noir-ultra
 font-size = 20
 font-family = Victor Mono SemiBold
 config-file = ?../../.cache/igneo676-host-config/ghostty.conf
+async-backend = epoll
 resize-overlay = never
 link-url = true
 confirm-close-surface = false

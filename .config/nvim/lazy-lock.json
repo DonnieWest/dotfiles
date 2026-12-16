@@ -17,7 +17,6 @@
   "conjure": { "branch": "main", "commit": "f01c94468247439b6b1067560a9a3e19e96e06d5" },
   "cronex.nvim": { "branch": "main", "commit": "e59dc351c196d17c3fbd1c96b6f1ba19560d96ef" },
   "diffview.nvim": { "branch": "main", "commit": "4516612fe98ff56ae0415a259ff6361a89419b0a" },
-  "easy-dotnet.nvim": { "branch": "main", "commit": "026108caa2ab3557dc7137709d2f1d3e1d4b1595" },
   "emmet-vim": { "branch": "master", "commit": "92ef2f74f4093edc99db5e9e4cf7e40116a85bd6" },
   "fennel.vim": { "branch": "main", "commit": "d6ad76bbbd86b23e343ed08e12bdca46fd604cd8" },
   "file-line": { "branch": "master", "commit": "a9c0f4054e295ac08029e65d34a4ed539bc9b4c5" },

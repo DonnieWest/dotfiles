@@ -34,7 +34,6 @@
                           ;; clj-kondo linting, cljfmt formatting, refactorings,
                           ;; and hook/stub configs from deps (e.g. kt-import).
                           :clojure_lsp {}
-                          :csharp_ls {}
                           ;; JetBrains' IntelliJ-based server (`intellij-server` on
                           ;; PATH; installed from github.com/Kotlin/kotlin-lsp
                           ;; releases). Same engine as Android Studio for Kotlin
@@ -58,7 +57,6 @@
                                                      :build.gradle
                                                      :build.gradle.kts]
                                       :init_options {:settings {:gradleWrapperEnabled true}}}
-                          :marksman {}
                           :jsonls {:settings {:json {:schemas ((. (require :schemastore)
                                                                   :json :schemas))
                                                      :validate {:enable true}}}}

@@ -112,7 +112,6 @@ fish_add_path --global --append --move \
     $HOME/.npm-global/bin \
     $HOME/.pub-cache/bin \
     $HOME/.cargo/bin \
-    $HOME/.dotnet/tools \
     $HOME/go/bin
 
 ## GPG Agent

@@ -54,16 +54,6 @@
                                  :javascriptreact [:lsp]
                                  :typescript [:lsp]
                                  :typescriptreact [:lsp]
-                                 :cs [:lsp
-                                      :path
-                                      :easy-dotnet
-                                      :snippets
-                                      :buffer]
-                                 :fsharp [:lsp
-                                          :path
-                                          :easy-dotnet
-                                          :snippets
-                                          :buffer]
                                  :clojure [:lsp
                                            :path
                                            :snippets
@@ -77,8 +67,6 @@
                                  :json [:lsp :path :snippets :buffer :npm]
                                  :sql [:lsp :path :snippets :buffer :dadbod]}
                   :providers {:npm {:name :npm :module :blink.compat.source}
-                              :easy-dotnet {:module :easy-dotnet.completion.blink
-                                            :name :easy-dotnet}
                               :dadbod {:name :Dadbod
                                        :module :vim_dadbod_completion.blink}
                               :conjure {:name :conjure

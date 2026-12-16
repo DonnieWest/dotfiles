@@ -1,5 +1,6 @@
 IMAPStore igneo676@gmail.com-remote
 Host imap.gmail.com
+AuthMechs PLAIN
 Port  993
 User igneo676@gmail.com
 PassCmd "pass mailwizard-igneo676@gmail.com"
@@ -23,6 +24,7 @@ MaxMessages 0
 
 IMAPStore me@donniewest.com-remote
 Host imap.fastmail.com
+AuthMechs PLAIN
 Port  993
 User me@donniewest.com
 PassCmd "pass mailwizard-me@donniewest.com"

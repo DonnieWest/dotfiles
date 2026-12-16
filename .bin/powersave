@@ -70,7 +70,7 @@ apply_profile() {
     case "$mode" in
         ac)
             local platform_profile="balanced"
-            local pcie_aspm="performance"
+            local pcie_aspm="default"
             local pci_runtime_pm="on"
             local usb_autosuspend="on"
             local usb_autosuspend_delay="-1"
@@ -80,7 +80,6 @@ apply_profile() {
             local audio_power_save_controller="N"
             local wifi_power_save="off"
             local dirty_writeback="1500"
-            local laptop_mode="2"
             local nfc_block="unblock"
             ;;
         bat)
@@ -95,7 +94,6 @@ apply_profile() {
             local audio_power_save_controller="Y"
             local wifi_power_save="on"
             local dirty_writeback="4500"
-            local laptop_mode="5"
             local nfc_block="block"
             ;;
         *)
@@ -169,9 +167,6 @@ apply_profile() {
     # VM dirty writeback
     echo "$dirty_writeback" > /proc/sys/vm/dirty_writeback_centisecs
     echo "$dirty_writeback" > /proc/sys/vm/dirty_expire_centisecs
-
-    # Laptop mode
-    echo "$laptop_mode" > /proc/sys/vm/laptop_mode
 
     apply_charge_thresholds "$charge_mode"
 

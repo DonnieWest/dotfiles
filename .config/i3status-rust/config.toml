@@ -49,6 +49,12 @@ interval = 1
 hide_when_empty = true
 
 [[block]]
+block = "custom"
+command = "/home/igneo676/.config/i3status-rust/kanata-layer.sh"
+persistent = true
+hide_when_empty = true
+
+[[block]]
 block = "github"
 format = "$icon $total | $icon $mention | $icon $review_requested"
 info = ["total"]

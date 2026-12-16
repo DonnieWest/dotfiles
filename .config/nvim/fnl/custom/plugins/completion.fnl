@@ -50,10 +50,10 @@
                                         :auto_insert (fn [ctx]
                                                        (= ctx.mode :cmdline))}}}
         :sources {:default [:lsp :path :snippets :buffer]
-                  :per_filetype {:javascript [:lsp]
-                                 :javascriptreact [:lsp]
-                                 :typescript [:lsp]
-                                 :typescriptreact [:lsp]
+                  :per_filetype {:javascript [:lsp :path]
+                                 :javascriptreact [:lsp :path]
+                                 :typescript [:lsp :path]
+                                 :typescriptreact [:lsp :path]
                                  :clojure [:lsp
                                            :path
                                            :snippets

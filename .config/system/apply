@@ -1,0 +1,85 @@
+#!/usr/bin/bash
+# Keep the parts of /etc we care about in sync: files, links and enabled units.
+#   apply          show what differs (changes nothing)
+#   apply apply    make this machine match the repo (asks first)
+#   apply pull     copy this machine's versions of tracked files into the repo
+# Layout: files/{common,<host>}/etc/..., {units,links,user-units}/{common,<host>}
+# A <host> file overrides the common one. Nothing is ever disabled or deleted.
+set -euo pipefail
+shopt -s nullglob globstar dotglob
+cd "$(dirname "$(readlink -f "$0")")"
+host=$(< /etc/hostname)
+mode=${1:-diff}
+[[ $mode =~ ^(diff|apply|pull)$ ]] || { echo "usage: apply [diff|apply|pull]" >&2; exit 2; }
+
+declare -A src
+for h in common "$host"; do
+    for f in files/"$h"/**; do
+        [[ -f $f ]] && src[/${f#files/"$h"/}]=$f
+    done
+done
+list() { cat "$1/common" "$1/$host" 2>/dev/null || true; }
+
+if [[ $mode == pull ]]; then
+    for dest in "${!src[@]}"; do
+        if [[ -r $dest ]]; then cp "$dest" "${src[$dest]}"; else echo "skipped (not readable): $dest"; fi
+    done
+    echo "Pulled. Review with: git diff -- ~/.config/system"
+    exit
+fi
+
+files=() links=() units=() uunits=()
+for dest in "${!src[@]}"; do
+    if [[ -e $dest && ! -r $dest ]]; then
+        echo "unreadable, compared only on apply: $dest"
+        [[ $mode == apply ]] && files+=("$dest")
+    elif ! cmp -s "${src[$dest]}" "$dest"; then
+        diff -u --label "$dest (this machine)" --label "${src[$dest]} (repo)" \
+            "$([[ -e $dest ]] && echo "$dest" || echo /dev/null)" "${src[$dest]}" || true
+        files+=("$dest")
+    fi
+done
+while read -r link target; do
+    [[ -z $link || $(readlink "$link" || true) == "$target" ]] && continue
+    echo "link: $link -> $target"; links+=("$link $target")
+done < <(list links)
+while read -r u; do
+    [[ -z $u ]] || systemctl is-enabled --quiet "$u" 2>/dev/null || { echo "enable: $u"; units+=("$u"); }
+done < <(list units)
+while read -r u; do
+    [[ -z $u ]] || systemctl --user is-enabled --quiet "$u" 2>/dev/null || { echo "enable (user): $u"; uunits+=("$u"); }
+done < <(list user-units)
+
+if ((${#files[@]} + ${#links[@]} + ${#units[@]} + ${#uunits[@]} == 0)); then
+    echo "$host matches the repo."; exit
+fi
+[[ $mode == apply ]] || exit 0
+
+read -rp "Apply these changes to $host? [y/N] " answer
+[[ $answer == [yY] ]] || exit 1
+backup=/var/backups/system-apply/$(date +%Y%m%d-%H%M%S)
+for dest in "${files[@]}"; do
+    sudo cmp -s "${src[$dest]}" "$dest" && continue
+    perm=644
+    if [[ -e $dest ]]; then
+        perm=$(stat -c %a "$dest")
+        sudo install -d "$backup$(dirname "$dest")"
+        sudo cp -a "$dest" "$backup$dest"
+    fi
+    sudo install -D -m "$perm" "${src[$dest]}" "$dest"
+    echo "updated $dest"
+    [[ $dest == /etc/mkinitcpio* ]] && echo "NOTE: run 'sudo mkinitcpio -P'"
+    [[ $dest == /etc/locale.gen ]] && echo "NOTE: run 'sudo locale-gen'"
+done
+for entry in "${links[@]}"; do
+    read -r link target <<<"$entry"
+    sudo install -d "$(dirname "$link")"
+    sudo ln -sfn "$target" "$link"
+done
+sudo systemctl daemon-reload
+((${#units[@]})) && sudo systemctl enable "${units[@]}"
+if ((${#uunits[@]})); then
+    systemctl --user daemon-reload
+    systemctl --user enable "${uunits[@]}"
+fi
+echo "Done. Replaced files are backed up in $backup"

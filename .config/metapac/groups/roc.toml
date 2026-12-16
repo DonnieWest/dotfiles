@@ -1,0 +1,16 @@
+# roc hardware only
+arch = { packages = [
+  "auto-cpufreq",
+  "cpufreqctl",
+  "intel-gpu-tools",
+  "intel-media-driver",
+  "intel-media-sdk",
+  "intel-ucode",
+  "lib32-libva-intel-driver",
+  "lib32-vulkan-intel",
+  "libva-intel-driver",
+  "logiops",
+  "sof-firmware",
+  "vulkan-intel",
+  "xf86-video-intel",
+] }

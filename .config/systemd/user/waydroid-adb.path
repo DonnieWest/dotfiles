@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for Waydroid networking
+
+[Path]
+PathExists=/run/waydroid-lxc/network_up
+
+[Install]
+WantedBy=default.target

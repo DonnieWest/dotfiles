@@ -1,0 +1,34 @@
+#!/usr/bin/bash
+# Only run while Waydroid's bridge exists. Keep the SDK server independent
+# of this service so stopping Android doesn't disconnect other devices.
+adb="$HOME/.android-sdk-linux/platform-tools/adb"
+serial=
+cleanup() {
+    if [[ -n $serial ]] && ss -Hltn sport = :5037 | grep -q .; then
+        "$adb" disconnect "$serial" >/dev/null 2>&1
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+while [[ -e /run/waydroid-lxc/network_up ]]; do
+    ip=$(awk '$3 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {print $3; exit}' \
+        /var/lib/misc/dnsmasq.waydroid0.leases 2>/dev/null)
+    if [[ -z $ip || ! -x $adb ]] || ! ip -4 route get "$ip" | grep -q ' dev waydroid0 '; then
+        sleep 5
+        continue
+    fi
+    if [[ $serial != "$ip:5555" ]]; then
+        cleanup
+        serial="$ip:5555"
+    fi
+    if ! ss -Htn state established dst "$ip:5555" | grep -q .; then
+        if pgrep -x adbd >/dev/null && waydroid status | grep -q "^Session:.*RUNNING" &&
+           [[ $(timeout 5 waydroid prop get sys.boot_completed) == 1 ]] &&
+           [[ $(timeout 5 waydroid prop get persist.adb.tradeinmode) != 1 ]]; then
+            systemd-run --user --scope --quiet "$adb" connect "$serial"
+        fi
+        sleep 5
+    else
+        sleep 10
+    fi
+done

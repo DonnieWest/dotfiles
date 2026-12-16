@@ -37,7 +37,7 @@ else if test $__fish_config_os = Darwin; and test -d /opt/homebrew/opt/openjdk/l
 end
 
 if test $__fish_config_os = Linux; and test (tty) = "/dev/tty1"
-    $HOME/.bin/apply-host-config
+    $HOME/.bin/linux/apply-host-config
     set -gx GTK2_RC_FILES "$HOME/.cache/igneo676-host-config/gtkrc-2.0"
     fish_add_path --prepend $HOME/.bin
     exec sway

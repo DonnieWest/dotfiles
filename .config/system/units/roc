@@ -1,0 +1,5 @@
+home-igneo676-Music.automount
+auto-cpufreq.service
+lm_sensors.service
+logid.service
+powersave.service

@@ -128,7 +128,7 @@ bindsym $mod+Shift+0 move container to workspace number "10: Code"
 bindsym $mod+w exec --no-startup-id qutebrowser
 # bindsym $mod+f exec --no-startup-id caja
 bindsym $mod+f exec --no-startup-id "alacritty -e lf ~/"
-bindsym Print exec /home/igneo676/.bin/screenshot
+bindsym Print exec /home/igneo676/.bin/linux/screenshot
 bindsym $mod+m move scratchpad
 bindsym $mod+n scratchpad show
 
@@ -217,16 +217,16 @@ bar {
 
 exec --no-startup-id sudo -u igneo676 udiskie
 # exec opensnitch-ui
-bindsym Control+Shift+space exec ~/.bin/clearNotifications.sh
+bindsym Control+Shift+space exec ~/.bin/linux/clearNotifications.sh
 
 bindsym XF86PowerOff exec systemctl poweroff
 
-bindsym XF86AudioLowerVolume exec ~/.bin/soundDown.sh
-bindsym XF86AudioRaiseVolume exec ~/.bin/soundUp.sh
-bindsym XF86AudioMute exec ~/.bin/mute.sh
-bindsym XF86MonBrightnessDown exec ~/.bin/brightnessDown.sh
-bindsym XF86MonBrightnessUp exec ~/.bin/brightnessUp.sh
-bindsym XF86AudioMicMute exec ~/.bin/togglemicrophone.sh
+bindsym XF86AudioLowerVolume exec ~/.bin/linux/soundDown.sh
+bindsym XF86AudioRaiseVolume exec ~/.bin/linux/soundUp.sh
+bindsym XF86AudioMute exec ~/.bin/linux/mute.sh
+bindsym XF86MonBrightnessDown exec ~/.bin/linux/brightnessDown.sh
+bindsym XF86MonBrightnessUp exec ~/.bin/linux/brightnessUp.sh
+bindsym XF86AudioMicMute exec ~/.bin/linux/togglemicrophone.sh
 
 # pause / play / next / previous
 bindsym XF86AudioPlay exec playerctl play-pause

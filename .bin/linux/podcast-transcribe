@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Transcribe an English episode locally into timestamped Markdown."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlsplit
+
+ROOT = Path.home() / "transcription-benchmark"
+VENV = ROOT / ".venv"
+if Path(sys.prefix) != VENV:
+    python = str(VENV / "bin/python")
+    os.execv(python, [python, __file__, *sys.argv[1:]])
+
+
+def paragraphs(segments):
+    parts = []
+    for seg in segments:
+        text = seg.text.strip()
+        if not text:
+            continue
+        if parts and (seg.start - end >= 2 or seg.start - start >= 60):
+            yield start, " ".join(parts)
+            parts = []
+        if not parts:
+            start = seg.start
+        parts.append(text)
+        end = seg.end
+        if end - start >= 24 and re.search(r'[.?!][”"\')]*$', text):
+            yield start, " ".join(parts)
+            parts = []
+    if parts:
+        yield start, " ".join(parts)
+
+
+def transcribe(path, title, source, output):
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    from faster_whisper import WhisperModel
+
+    snapshots = ROOT / "hf-cache/models--Systran--faster-whisper-small.en/snapshots"
+    weights = next((p for p in snapshots.glob("*/model.bin") if p.is_file()), None)
+    if not weights:
+        raise SystemExit(f"Missing cached small.en model in {snapshots}")
+    model = WhisperModel(str(weights.parent), device="cpu", compute_type="int8",
+                         cpu_threads=4, local_files_only=True)
+    segments, info = model.transcribe(str(path), language="en", beam_size=5)
+    lines = [f"# {title}", ""]
+    if source:
+        lines.extend([f"Source: <{source}>", ""])
+    lines.extend(["## Transcript", ""])
+    for start, text in paragraphs(segments):
+        seconds = int(start)
+        h, rem = divmod(seconds, 3600)
+        label = f"{h:02}:{rem//60:02}:{rem%60:02}"
+        if source:
+            label = f"[{label}]({source}&t={seconds}s)"
+        lines.extend([f"**{label}** {text}", ""])
+        print(f"\rTranscribed through {seconds//60} of {int(info.duration//60)} min", end="", file=sys.stderr)
+    if lines[-2] == "## Transcript":
+        raise SystemExit("No speech was recognized.")
+    with output.open("x", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print(file=sys.stderr)
+    print(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("episode", help="Local audio/video file or YouTube URL")
+    parser.add_argument("-o", "--output", type=Path, help="New Markdown file")
+    parser.add_argument("--title", help="Override the episode title")
+    args = parser.parse_args()
+    url = urlsplit(args.episode)
+    if args.output and args.output.exists():
+        parser.error(f"{args.output} already exists")
+    if url.scheme in ("http", "https"):
+        if not re.fullmatch(r"(?:[\w-]+\.)*youtube\.com|youtu\.be", url.hostname or ""):
+            parser.error("For other podcast sites, download the episode and pass its local path.")
+        with tempfile.TemporaryDirectory(prefix="podcast-") as tmp:
+            metadata = subprocess.check_output([
+                "yt-dlp", "--no-playlist", "--no-simulate", "--quiet", "-f", "bestaudio/best",
+                "--print", "after_move:%()j", "-o", f"{tmp}/episode.%(ext)s", "--", args.episode,
+            ], text=True)
+            data = json.loads(metadata)
+            title = args.title or data["title"]
+            source = f"https://www.youtube.com/watch?v={data['id']}"
+            output = args.output or Path(re.sub(r"[/\n\r]", "-", title)[:85] + f" [{data['id']}].md")
+            if output.exists():
+                parser.error(f"{output} already exists")
+            transcribe(data["filepath"], title, source, output)
+    else:
+        path = Path(args.episode).expanduser()
+        if not path.is_file():
+            parser.error(f"No local file: {path}")
+        output = args.output or path.with_suffix(".md")
+        if output.exists():
+            parser.error(f"{output} already exists")
+        transcribe(path, args.title or path.stem, None, output)
+
+
+if __name__ == "__main__":
+    main()

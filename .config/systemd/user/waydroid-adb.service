@@ -1,0 +1,7 @@
+[Unit]
+Description=Connect the Android SDK ADB server to Waydroid
+
+[Service]
+ExecStart=/usr/bin/bash %h/.bin/linux/waydroid-adb-watch
+Restart=on-failure
+RestartSec=10

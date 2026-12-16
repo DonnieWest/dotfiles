@@ -1,0 +1,17 @@
+ananicy-cpp.service
+avahi-daemon.service
+bluetooth.service
+dhcpcd.service
+earlyoom.service
+iwd.service
+smartd.service
+sshd.service
+swapspace.service
+systemd-resolved.service
+systemd-timesyncd.service
+avahi-daemon.socket
+cups.socket
+ollama-proxy.socket
+pcscd.socket
+fstrim.timer
+paccache.timer

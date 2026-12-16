@@ -1,0 +1,92 @@
+#!/usr/bin/bash
+# Manage the on-demand Waydroid Android development device.
+set -u
+adb=${ADB:-$HOME/.android-sdk-linux/platform-tools/adb}
+unit=waydroid-dev-session
+ws="4: Emulator"
+
+usage() {
+    cat <<'EOF'
+Usage: android-dev <command>
+  start           Start Android, show its window on workspace 4, wait for ADB
+  stop            Stop the Android session and container
+  restart         stop, then start
+  phone           Phone layout (1080x2340 @ 420dpi)
+  tablet          Adaptive window size and density
+  status          Session, ADB, memory and layout
+  metro [port]    adb reverse for Metro/dev servers (default 8081 3000 8080)
+  run-as <pkg> [cmd]   Root shell in an app data dir (asks for sudo)
+  logcat|shell|install <apk>|screenshot [file]   Pass-through helpers
+EOF
+}
+
+serial() { "$adb" devices | awk '$2=="device" && $1 ~ /^192\.168\.240\./ {print $1; exit}'; }
+a() { "$adb" -s "$(serial)" "$@"; }
+session_up() { waydroid status 2>/dev/null | grep -q '^Session:.*RUNNING'; }
+
+wait_adb() {
+    for _ in $(seq 60); do
+        [[ -n $(serial) ]] && a shell true 2>/dev/null && return 0
+        sleep 1
+    done
+    echo "android-dev: ADB did not connect. If Android shows an authorization prompt, accept it." >&2
+    return 1
+}
+
+start() {
+    systemctl is-active --quiet waydroid-container || sudo systemctl start waydroid-container || return
+    if ! session_up; then
+        systemd-run --user --quiet --collect --unit="$unit" \
+            --setenv=PATH="$(dirname "$adb"):/usr/local/bin:/usr/bin" /usr/bin/waydroid session start
+        for _ in $(seq 30); do session_up && break; sleep 1; done
+    fi
+    systemctl --user start waydroid-adb.path
+    waydroid show-full-ui >/dev/null 2>&1 &
+    for _ in $(seq 20); do
+        swaymsg '[app_id="^Waydroid$"] move container to workspace "'"$ws"'"' 2>/dev/null | grep -q true && break
+        sleep 0.5
+    done
+    swaymsg workspace "$ws" >/dev/null 2>&1
+    # Android only keeps USB debugging across boots if this property contains adb.
+    for _ in $(seq 30); do [[ $(waydroid prop get sys.boot_completed 2>/dev/null) == 1 ]] && break; sleep 1; done
+    [[ $(waydroid prop get persist.sys.usb.config 2>/dev/null) == *adb* ]] || waydroid prop set persist.sys.usb.config adb
+    [[ $(waydroid prop get init.svc.adbd 2>/dev/null) == running ]] || waydroid prop set ctl.start adbd
+    wait_adb && echo "Android $(a shell getprop ro.build.version.release) ready on $(serial)"
+}
+
+stop() {
+    waydroid session stop 2>/dev/null
+    systemctl --user stop "$unit" 2>/dev/null
+    sudo systemctl stop waydroid-container
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    phone) a shell wm size 1080x2340 && a shell wm density 420 ;;
+    tablet) a shell wm size reset && a shell wm density reset ;;
+    status)
+        waydroid status
+        "$adb" devices -l | tail -n +2
+        if [[ -f /sys/fs/cgroup/lxc.payload.waydroid/memory.current ]]; then
+            echo "Memory: $(( $(< /sys/fs/cgroup/lxc.payload.waydroid/memory.current) / 1048576 )) MiB"
+        fi
+        [[ -n $(serial) ]] && a shell 'wm size; wm density; run-as com.android.settings id 2>&1 | head -1' ;;
+    metro)
+        ports=("$@"); [[ ${#ports[@]} -gt 0 ]] || ports=(8081 3000 8080)
+        for p in "${ports[@]}"; do a reverse "tcp:$p" "tcp:$p" >/dev/null && echo "reverse tcp:$p"; done ;;
+    run-as)
+        # Waydroid's container blocks the real run-as; use a root shell instead.
+        pkg=${1:?usage: android-dev run-as <package> [command...]}; shift
+        [[ $pkg =~ ^[A-Za-z0-9_.]+$ ]] || { echo "invalid package name" >&2; exit 2; }
+        sudo waydroid shell -- sh -c "cd /data/data/$pkg && ${*:-sh}" ;;
+    logcat) a logcat "$@" ;;
+    shell) a shell "$@" ;;
+    install) a install --no-incremental "$@" ;;
+    screenshot)
+        out=${1:-$HOME/waydroid-$(date +%Y%m%d-%H%M%S).png}
+        a exec-out screencap -p > "$out" && echo "$out" ;;
+    *) usage; exit 2 ;;
+esac

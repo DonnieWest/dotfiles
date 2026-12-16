@@ -1,0 +1,3 @@
+# phoenix only: fill in from `metapac unmanaged` before ever running clean
+arch = { packages = [
+] }

@@ -1,0 +1,9 @@
+enabled_backends = ["arch"]
+hostname_groups_enabled = true
+
+[hostname_groups]
+roc = ["common", "roc"]
+phoenix = ["common", "phoenix"]
+
+[arch]
+package_manager = "yay"

@@ -1,0 +1,82 @@
+;; Based on ~/Code/zmk-config/config/corne.keymap.
+(defcfg
+  linux-dev /dev/input/by-path/platform-i8042-serio-0-event-kbd
+  linux-output-device-name "ThinkPad Kanata"
+  log-layer-changes no
+  process-unmapped-keys yes
+  tap-hold-require-prior-idle 150
+)
+
+(defsrc)
+
+(defvar
+  ;; Measured from the first key-down, so this includes the initial tap.
+  quick 200
+  mod-hold 250
+  layer-hold 200
+
+  ;; Releasing one of these physical keys first resolves the pending key
+  ;; as a tap. Other keys use balanced (press-then-release) hold behavior.
+  left-roll  (esc q w e r t tab a s d f g lsft z x c v b lmet spc)
+  a-roll     (esc q w e r t tab a s d f g lsft   x       lmet spc)
+  right-roll (y u i o p bspc h j k l ; ' n m , . / rsft ret prtsc)
+  k-roll     (y u i o p bspc h j k l ; '   m , . / rsft ret prtsc)
+)
+
+(defalias
+  numbers (layer-while-held numbers)
+  function (layer-while-held function)
+  media (layer-while-held media)
+  game-exit (layer-while-held game-exit)
+  print-fn (tap-hold-press 0 $layer-hold prtsc @function (require-prior-idle 0))
+
+  ;; A preserves the Corne's same-hand Ctrl+Z/C/V/B exceptions.
+  ;; Ctrl is emitted when the hold resolves; it is not sent speculatively.
+  a-ctrl  (tap-hold-release-tap-keys-release $quick $mod-hold   a lctl      () $a-roll)
+  s-fn    (tap-hold-release-tap-keys-release $quick $layer-hold s @function () $left-roll (require-prior-idle 50))
+  d-super (tap-hold-release-tap-keys-release $quick $mod-hold   d lmet      () $left-roll)
+  f-alt   (tap-hold-release-tap-keys-release $quick $mod-hold   f lalt      () $left-roll)
+  j-ctrl  (tap-hold-release-tap-keys-release $quick $mod-hold   j rctl      () $right-roll)
+  k-fn    (tap-hold-release-tap-keys-release $quick $layer-hold k @function () $k-roll)
+  l-super (tap-hold-release-tap-keys-release $quick $mod-hold   l rmet      () $right-roll)
+  sem-alt (tap-hold-release-tap-keys-release $quick $mod-hold   ; ralt      () $right-roll)
+)
+
+(deflayermap (base)
+  caps lctl
+  a @a-ctrl   s @s-fn   d @d-super  f @f-alt
+  j @j-ctrl   k @k-fn   l @l-super  ; @sem-alt
+  ralt @numbers   prtsc @print-fn
+)
+
+;; Game mode: plain keys, no home-row mods. Toggle with RAlt + G (both ways).
+(deflayermap (game)
+  caps lctl
+  ralt @game-exit
+)
+
+(deflayermap (game-exit)
+  g (layer-switch base)
+)
+
+(deflayermap (numbers)
+  g (layer-switch game)
+  esc grv   tab del
+  q 1 w 2 e 3 r 4 t 5 y 6 u 7 i 8 o 9 p 0
+  a lctl  d lmet  f lalt
+  j left  k down  l up    ; right
+  m home  , pgdn  . pgup  / end
+  prtsc @media
+)
+
+(deflayermap (function)
+  bspc del
+  q f1 w f2 e f3 r f4 t f5 y f6 u f7 i f8 o f9 p f10
+  h -    j [    k ]    l =    ; -   ' grv
+         m S-9  , S-0  . S-7  / \
+  ralt @media
+)
+
+(deflayermap (media)
+  j vold  k volu  l pp  ; next
+)

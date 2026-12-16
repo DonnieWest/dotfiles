@@ -1,0 +1,11 @@
+[Unit]
+Description=Forward local Ollama connections while in use
+Requires=ollama.service
+After=ollama.service
+
+[Service]
+# The packaged ollama service starts before its HTTP listener is ready.
+ExecStartPre=/usr/bin/curl --noproxy * --silent --fail --retry-connrefused --retry 30 --retry-delay 1 --max-time 2 --output /dev/null http://127.0.0.1:11435/api/version
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:11435
+DynamicUser=yes
+NoNewPrivileges=yes

@@ -22,9 +22,9 @@ fi
 [ -n "${JAVA_HOME:-}" ] && export PATH="$JAVA_HOME/bin:$PATH"
 
 if [ "$PROFILE_OS" = "Linux" ] && [ "$(tty)" = "/dev/tty1" ]; then
-  "$HOME/.bin/apply-host-config"
+  "$HOME/.bin/linux/apply-host-config"
   export GTK2_RC_FILES="${XDG_CACHE_HOME:-$HOME/.cache}/igneo676-host-config/gtkrc-2.0"
-  export PATH="$HOME/.bin:$PATH"
+  export PATH="$HOME/.bin/linux:$HOME/.bin:$PATH"
   export WLR_RENDERER=vulkan
 	exec sway
 fi

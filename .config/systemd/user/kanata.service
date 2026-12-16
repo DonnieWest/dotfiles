@@ -1,0 +1,13 @@
+[Unit]
+Description=Kanata remapping for the ThinkPad keyboard
+ConditionHost=roc
+
+[Service]
+Type=notify
+ExecStart=%h/.local/bin/kanata --no-wait --port 127.0.0.1:5829 --cfg %h/.config/kanata/thinkpad.kbd
+Restart=on-failure
+RestartSec=3s
+TimeoutStartSec=15s
+
+[Install]
+WantedBy=default.target

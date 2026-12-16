@@ -1,0 +1,7 @@
+waydroid-adb.path
+libinput-gestures.service
+mpris-proxy.service
+playerctld.service
+syncthing.service
+mbsync.timer
+vdirsyncer.timer

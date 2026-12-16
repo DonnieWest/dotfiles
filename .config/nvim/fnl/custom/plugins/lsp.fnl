@@ -44,6 +44,8 @@
                                                                             ctx
                                                                             config))
                  servers {:fennel_ls {}
+                          ;; Android layouts, manifests, values and drawables
+                          :android_xml (require :custom.android-xml)
                           ;; clj-kondo linting, cljfmt formatting, refactorings,
                           ;; and hook/stub configs from deps (e.g. kt-import).
                           :clojure_lsp {}

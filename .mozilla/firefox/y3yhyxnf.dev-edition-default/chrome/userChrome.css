@@ -1,78 +1,57 @@
 :root {
-	/* Gotham-Noir-Ultra, same palette as ~/.config/qutebrowser/config.py */
-	--qb-bg: #03090e;
-	--qb-alt: #0c2132;
-	--qb-sel: #1e425a;
-	--qb-fg: #e6f9f7;
-	--qb-accent: #8be9fd;
-	--qb-green: #50fa7b;
-	--qb-dim: #539daf;
+	/* Match qutebrowser's Gotham-Noir-Ultra chrome palette. */
+	--qute-bg: #03090e;
+	--qute-surface: #0c2132;
+	--qute-selected: #1e425a;
+	--qute-fg: #e6f9f7;
+	--qute-cyan: #8be9fd;
+	--tab-active-bg-color: var(--qute-selected);
+	--tab-inactive-bg-color: var(--qute-bg);
+	--tab-active-fg-fallback-color: var(--qute-cyan); /* active tab text without a container */
+	--tab-inactive-fg-fallback-color: var(--qute-fg); /* inactive tab text without a container */
+	--urlbar-focused-bg-color: var(--qute-surface);
+	--urlbar-not-focused-bg-color: var(--qute-bg);
+	--toolbar-bgcolor: var(--qute-bg) !important;
+	--toolbar-color: var(--qute-fg) !important;
+	--lwt-accent-color: var(--qute-bg) !important;
+	--lwt-text-color: var(--qute-fg) !important;
+	--toolbar-field-color: var(--qute-fg) !important;
+	--toolbar-field-focus-color: var(--qute-fg) !important;
+	--tab-font: 'Victor Mono';
+	--urlbar-font: 'Victor Mono';
+	--ui-font-size: 10pt;	/* matches qutebrowser on roc */
 
-	--tab-active-bg-color: var(--qb-sel);
-	--tab-inactive-bg-color: var(--qb-bg);
-	--tab-active-fg-fallback-color: var(--qb-accent);	/* color of text in an active tab without a container */
-	--tab-inactive-fg-fallback-color: var(--qb-fg);		/* color of text in an inactive tab without a container */
-	--urlbar-focused-bg-color: var(--qb-alt);
-	--urlbar-not-focused-bg-color: var(--qb-bg);
-	--toolbar-bgcolor: var(--qb-bg) !important;
-	--tab-font: 'Victor Mono SemiBold', 'Victor Mono';
-	--urlbar-font: 'Victor Mono SemiBold', 'Victor Mono';
-	--ui-font-size: 12pt;	/* local compact-font preference */
-
-	/* url dropdown / menus / panels like qutebrowser's completion + contextmenu */
-	--arrowpanel-background: var(--qb-bg) !important;
-	--arrowpanel-color: var(--qb-fg) !important;
-	--arrowpanel-border-color: var(--qb-sel) !important;
-	--panel-background: var(--qb-bg) !important;
-	--panel-color: var(--qb-fg) !important;
-	--panel-border-color: var(--qb-sel) !important;
-	--panel-item-hover-bgcolor: var(--qb-sel) !important;
-	--panel-item-active-bgcolor: var(--qb-sel) !important;
-	--urlbarView-highlight-background: var(--qb-sel) !important;
-	--urlbarView-hover-background: var(--qb-alt) !important;
-	--urlbarView-highlight-color: var(--qb-fg) !important;
-	--urlbarView-url-color: var(--qb-green) !important;
-	--urlbarView-action-color: var(--qb-accent) !important;
-
-	/* try increasing if you encounter problems */
-	--navbar-height-setting: 26px;
-	--urlbar-height-setting: var(--navbar-height-setting);
-	--uc-navbar-transform: calc(0px - var(--navbar-height-setting));
-	--tab-min-height: 16px !important;
+	/* Compact qutebrowser-like idle bar; restore full Firefox controls on hover. */
+	--urlbar-height-setting: 24px;
+	--urlbar-expanded-height: 40px;
+	--tab-min-height: 18px !important;
 
 	/* I don't recommend you touch this unless you know what you're doing */
 	--arrowpanel-menuitem-padding: 2px !important;
-	--arrowpanel-border-radius: 0 !important;
-	--arrowpanel-menuitem-border-radius: 0 !important;
-	--toolbarbutton-border-radius: 0 !important;
+	--arrowpanel-border-radius: 0px !important;
+	--arrowpanel-menuitem-border-radius: 0px !important;
+	--toolbarbutton-border-radius: 0px !important;
+	--toolbarbutton-inner-padding: 0px 2px !important;
 	--toolbar-field-focus-background-color: var(--urlbar-focused-bg-color) !important;
 	--toolbar-field-background-color: var(--urlbar-not-focused-bg-color) !important;
 	--toolbar-field-focus-border-color: transparent !important;
-	--chrome-block-radius: 0 !important;
-	--urlbar-border-radius: 0 !important;
-	--panel-box-shadow-margin: 0 !important;
-	--toolbarbutton-padding-inner: 0.3em !important;
-	--urlbarview-border-radius: 0 !important;
 }
 
 /* --- GENERAL DEBLOAT ---------------------------------- */
 
-/* Bottom left link-hover url, styled like qutebrowser's statusbar url */
+/* Match Firefox's hovered-link preview to qutebrowser's URL color. */
 #statuspanel-label {
-	background: var(--qb-bg) !important;
-	color: var(--qb-accent) !important;
-	border: 0 !important;
-	border-top: 1px solid var(--qb-sel) !important;
-	border-radius: 0 !important;
-	padding: 1px 6px !important;
-	font-family: var(--urlbar-font) !important;
+	background: var(--qute-bg) !important;
+	color: var(--qute-cyan) !important;
+	font-family: var(--urlbar-font, monospace) !important;
 	font-size: var(--ui-font-size) !important;
-	font-weight: normal !important;
+	font-weight: 600 !important;
+	padding: 1px 5px !important;
 }
 
 /* remove radius from right-click popup */
-menupopup, panel { --panel-border-radius: 0 !important; }
-menu, menuitem, menucaption { border-radius: 0 !important; }
+menupopup, panel { --panel-border-radius: 0px !important; }
+menu, menuitem, menucaption { border-radius: 0px !important; }
 
 /* no stupid large buttons in right-click menu */
 menupopup > #context-navigation { display: none !important; }
@@ -86,14 +65,63 @@ menupopup > #context-sep-navigation { display: none !important; }
 #stop-button { display: none; }
 #home-button { display: none; }
 #library-button { display: none; }
+#fxa-toolbar-menu-button { display: none; }
+
+/* In compact mode, keep only the URL field; hide standard toolbar controls. */
+#nav-bar :is(
+	#back-button,
+	#forward-button,
+	#reload-button,
+	#stop-button,
+	#home-button,
+	#library-button,
+	#fxa-toolbar-menu-button,
+	#downloads-button,
+	#unified-extensions-button,
+	#nav-bar-overflow-button,
+	#PanelUI-button,
+	#star-button-box,
+	#reader-mode-button,
+	toolbaritem[data-extensionid]
+),
+#smartwindow-ask-button,
+#smartwindow-ask-button-inner,
+.content-analysis-indicator,
+.content-analysis-indicator-icon,
+#private-browsing-indicator-with-label,
+.private-browsing-indicator-with-label,
+.private-browsing-indicator-button,
+.titlebar-buttonbox-container {
+	display: none !important;
+}
+
 /* empty space before and after the url bar */
 #customizableui-special-spring1, #customizableui-special-spring2 { display: none; }
-.private-browsing-indicator-with-label { display: none; }
+.private-browsing-indicator-with-label,
+.private-browsing-indicator-button { display: none !important; }
 
 /* --- STYLE NAVBAR ------------------------------------ */
 
 /* remove padding between toolbar buttons */
-toolbar .toolbarbutton-1 { padding: 0 0 !important; }
+toolbar .toolbarbutton-1 { padding: 0 !important; }
+
+/* Remove Firefox's reserved edge gutter before the first navigation button. */
+#nav-bar {
+	--toolbar-edge-padding: 0px !important;
+	--toolbar-start-edge-padding: 0px !important;
+	--toolbar-end-edge-padding: 0px !important;
+	--toolbarbutton-padding-outer: 0px !important;
+	--toolbarbutton-outer-padding: 0px !important;
+}
+
+#nav-bar-customization-target {
+	padding-inline: 0 !important;
+	margin-inline: 0 !important;
+}
+
+#back-button {
+	margin-inline-start: 0 !important;
+}
 
 /* add it back to the downloads button, otherwise it's too close to the urlbar */
 #downloads-button {
@@ -102,72 +130,137 @@ toolbar .toolbarbutton-1 { padding: 0 0 !important; }
 
 /* add padding to the right of the last button so that it doesn't touch the edge of the window */
 #PanelUI-menu-button {
-	padding: 0 4px 0 0 !important;
+	padding: 0px 4px 0px 0px !important;
 }
 
 #urlbar-container {
-	--urlbar-container-height: var(--navbar-height-setting) !important;
+	--urlbar-container-height: var(--urlbar-height-setting) !important;
 	margin-left: 0 !important;
 	margin-right: 0 !important;
 	padding-top: 0 !important;
 	padding-bottom: 0 !important;
 	font-family: var(--urlbar-font, 'monospace') !important;
-	font-size: 12pt !important;
+	font-size: var(--ui-font-size) !important;
 	font-weight: 600 !important;
 }
 
-#urlbar {
-	padding-left: 0.3em !important;
-	--urlbar-height: var(--navbar-height-setting) !important;
-	--urlbar-toolbar-height: var(--navbar-height-setting) !important;
-	min-height: var(--navbar-height-setting) !important;
-	font-family: var(--urlbar-font) !important;
-	font-size: 12pt !important;
+/* Keep Firefox's browser chrome on the same near-black base as qutebrowser. */
+#navigator-toolbox,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar {
+	background-color: var(--qute-bg) !important;
+	color: var(--qute-fg) !important;
+}
+
+#urlbar-input {
+	font-family: var(--urlbar-font, 'monospace') !important;
+	font-size: var(--ui-font-size) !important;
 	font-weight: 600 !important;
+	color: var(--qute-fg) !important;
+	caret-color: var(--qute-cyan) !important;
+}
+
+/* Match qutebrowser's green successful-URL status; keep edit mode pale. */
+#urlbar[pageproxystate="valid"]:not([focused]) #urlbar-input {
+	color: #50fa7b !important;
+}
+
+#urlbar[focused] #urlbar-input {
+	color: var(--qute-fg) !important;
+}
+
+.toolbarbutton-1:hover:not([disabled]),
+#PanelUI-menu-button:hover {
+	background-color: var(--qute-selected) !important;
+}
+
+#urlbar {
+	--urlbar-height: var(--urlbar-height-setting) !important;
+	--urlbar-toolbar-height: var(--urlbar-height-setting) !important;
+	min-height: var(--urlbar-height-setting) !important;
+	font-family: var(--urlbar-font, 'monospace') !important;
+	font-size: var(--ui-font-size) !important;
+	font-weight: 600 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	--urlbarview-background-color-hover: var(--qute-surface);
+	--urlbarview-background-color-selected: var(--qute-selected);
+	--urlbarview-separator-color: var(--qute-selected);
+	--urlbarview-text-color-action: var(--qute-cyan);
+	--urlbarview-text-color-secondary: var(--qute-fg);
+	--urlbarview-text-color-selected: var(--qute-fg);
+	--urlbarview-border-radius: 0px;
 }
 
 #urlbar-background,
 #urlbar-input-container {
-	background: var(--qb-bg) !important;
-	border-color: transparent !important;
+	background: var(--qute-bg) !important;
+	border: 0 !important;
+	border-radius: 0 !important;
 	box-shadow: none !important;
 }
 
-#urlbar[focused] > #urlbar-background {
-	background: var(--qb-bg) !important;
-	outline: 1px solid var(--qb-accent) !important;
+#urlbar[focused] > #urlbar-background,
+#urlbar[focused] > .urlbar-input-container {
+	background: var(--qute-surface) !important;
+	outline: 1px solid var(--qute-cyan) !important;
 	outline-offset: -1px !important;
 }
 
-.urlbar {
-	overflow: hidden !important;
-	background-color: var(--qb-bg);
+#urlbar-input::placeholder {
+	color: #539daf !important;
+	opacity: 1 !important;
 }
 
 #urlbar-input {
 	margin-left: 0.4em !important;
 	margin-right: 0.4em !important;
-	font-family: 'Victor Mono', monospace !important;
-	font-size: 12pt !important;
-	font-weight: 600 !important;
-	color: #e6f9f7 !important;
 }
+
+/* Style Firefox's completion popup like qutebrowser's dark completion list. */
+#urlbar .urlbarView,
+#urlbar .urlbarView-background {
+	background: var(--qute-bg) !important;
+	color: var(--qute-fg) !important;
+	border-color: var(--qute-selected) !important;
+	border-radius: 0 !important;
+}
+
+#urlbar .urlbarView-row {
+	color: var(--qute-fg) !important;
+	border-radius: 0 !important;
+}
+
+#urlbar .urlbarView-row:hover,
+#urlbar .urlbarView-row[selected] {
+	background: var(--qute-selected) !important;
+}
+
+#urlbar .urlbarView-url,
+#urlbar .urlbarView-action {
+	color: var(--qute-cyan) !important;
+}
+
+#urlbar .urlbarView-title,
+#urlbar .urlbarView-row[selected] .urlbarView-url {
+	color: var(--qute-fg) !important;
+}
+
 #urlbar > .urlbar-input-container {
-	padding: 0 0.4em 0 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
 }
 
 #navigator-toolbox {
 	border: none !important;
 }
 
-toolbarbutton, toolbaritem {
-	padding: 0 !important;
-	margin: 0 !important;
-}
-
-#nav-bar {
-	height: var(--navbar-height-setting) !important;
-}
+/* keep pop-up menus from overlapping with navbar */
+#widget-overflow { margin: 4px !important; }
+#customizationui-widget-panel { margin: 4px !important; }
+#unified-extensions-panel { margin-top: 4px !important; }
+#appMenu-popup { margin-top: 4px !important; }
 
 /* --- UNIFIED EXTENSIONS BUTTON ------------------------ */
 
@@ -186,7 +279,7 @@ toolbarbutton, toolbaritem {
 
 /* add 3px padding on the top and the bottom of the box */
 .panel-subview-body {
-	padding: 3px 0 !important;
+	padding: 3px 0px !important;
 }
 
 #unified-extensions-view .toolbarbutton-icon {
@@ -221,6 +314,7 @@ menupopup, panel { &::part(content) { height: auto !important; } }
 
 /* --- DEBLOAT URLBAR ----------------------------------- */
 
+#identity-box { display: none; }
 #pageActionButton { display: none; }
 #pocket-button { display: none; }
 #urlbar-zoom-button { display: none; }
@@ -241,7 +335,7 @@ menupopup, panel { &::part(content) { height: auto !important; } }
 }
 
 /* Go to arrow button at the end of the urlbar when searching */
-.urlbar-go-button, #urlbar-revert-button-container { display: none !important; }
+#urlbar-go-button { display: none; }
 
 /* remove container indicator from urlbar */
 #userContext-label, #userContext-indicator { display: none !important;}
@@ -249,8 +343,8 @@ menupopup, panel { &::part(content) { height: auto !important; } }
 /* --- STYLE TAB TOOLBAR -------------------------------- */
 
 #titlebar {
-	--proton-tab-block-margin: 0 !important;
-	--tab-block-margin: 0 !important;
+	--proton-tab-block-margin: 0px !important;
+	--tab-block-margin: 0px !important;
 }
 
 #TabsToolbar, .tabbrowser-tab {
@@ -266,7 +360,7 @@ tab:not([selected="true"]) {
 
 tab {
 	font-family: var(--tab-font, monospace);
-	font-weight: normal;
+	font-weight: 600;
 	border: none !important;
 	padding-top: 0 !important;
 }
@@ -291,15 +385,15 @@ tab {
 #tabbrowser-tabs .tabbrowser-tab .tab-close-button { display: none !important; }
 
 /* disable favicons in tab */
-/* .tab-icon-stack:not([pinned]):not([busy]) { display: none !important; } */
+/* .tab-icon-stack:not([pinned]) { display: none !important; } */
 
 .tabbrowser-tab {
 	/* remove border between tabs */
-	padding-inline: 0 !important;
+	padding-inline: 0px !important;
 	/* reduce fade effect of tab text */
 	--tab-label-mask-size: 1em !important;
 	/* fix pinned tab behaviour on overflow */
-	overflow-clip-margin: 0 !important;
+	overflow-clip-margin: 0px !important;
 }
 
 /* Tab: selected colors */
@@ -314,21 +408,21 @@ tab {
 }
 
 /* hide window controls */
-.titlebar-buttonbox-container { display: none; }
-
-#trust-icon-container {margin: auto 0 !important;}
+.titlebar-buttonbox-container { display: none !important; }
 
 /* remove titlebar spacers */
 .titlebar-spacer { display: none !important; }
 
 /* disable tab shadow */
 #tabbrowser-tabs:not([noshadowfortests]) .tab-background:is([selected], [multiselected]) {
-	box-shadow: none !important;
+    box-shadow: none !important;
 }
 
 /* remove dark space between pinned tab and first non-pinned tab */
-#pinned-tabs-container {
-	margin-inline-end: 0 !important;
+#tabbrowser-tabs[haspinnedtabs]:not([positionpinnedtabs]) >
+#tabbrowser-arrowscrollbox >
+.tabbrowser-tab:nth-child(1 of :not([pinned], [hidden])) {
+	margin-inline-start: 0px !important;
 }
 
 /* remove dropdown menu button which displays all tabs on overflow */
@@ -353,31 +447,17 @@ tab {
 
 /* hide private browsing indicator */
 #private-browsing-indicator-with-label {
-	display: none;
+	display: none !important;
 }
-
-/* numbering tabs, qutebrowser style: "[icon] 1: title" */
-#tabbrowser-tabs { counter-reset: tab-counter; }
-.tabbrowser-tab { counter-increment: tab-counter; }
-.tabbrowser-tab .tab-icon-stack { order: 0; }
-.tabbrowser-tab .tab-content::before {
-	content: counter(tab-counter) ":";
-	order: 1;
-	margin-inline: 0 0.4em;
-	white-space: pre;
-	color: inherit;
-}
-.tabbrowser-tab .tab-label-container { order: 2; }
 
 :root[inFullscreen] > body > #browser {
 	margin-top: 0 !important;
 }
 
-/* --- BOTTOM NAVBAR ------------------------------------ */
+/* --- PERSISTENT BOTTOM NAVBAR ------------------------- */
 
-/* Keep tabs at the top; pin only the address/navigation bar to the window. */
+/* Keep a compact qutebrowser-style URL row visible at all times. */
 #nav-bar {
-	--urlbar-peek-height: 3px;
 	box-sizing: border-box !important;
 	position: fixed !important;
 	display: -webkit-box !important;
@@ -388,42 +468,83 @@ tab {
 	min-height: var(--urlbar-height-setting) !important;
 	padding: 0 !important;
 	opacity: 1 !important;
-	transform: translateY(calc(100% - var(--urlbar-peek-height))) !important;
-	transition: transform 160ms ease-out !important;
-	--toolbar-bgcolor: #03090e !important;
-	--toolbar-field-background-color: #03090e !important;
-	--toolbar-field-focus-background-color: #03090e !important;
-	--toolbar-field-focus-border-color: transparent !important;
-	background: #03090e !important;
+	transform: none !important;
+	transition: height 160ms ease-out !important;
+	background: var(--qute-bg) !important;
 	border: 0 !important;
-	border-top: 1px solid #1e425a !important;
+	border-top: 1px solid var(--qute-selected) !important;
 }
 
-/* Firefox's toolbar layout needs this flexing target with a fixed toolbar. */
 #nav-bar-customization-target {
 	-webkit-box-flex: 1 !important;
 }
 
-/* Reveal fully for pointer hover and keyboard focus. */
-#nav-bar:hover,
-#nav-bar:focus-within {
-	transform: none !important;
+/* Restore only Firefox's normal toolbar controls and extension buttons while expanded. */
+#nav-bar:is(:hover, :focus-within) :is(
+	#back-button,
+	#forward-button,
+	#reload-button,
+	#stop-button,
+	#home-button,
+	#library-button,
+	#fxa-toolbar-menu-button,
+	#downloads-button,
+	#unified-extensions-button,
+	#nav-bar-overflow-button,
+	#PanelUI-button,
+	#star-button-box,
+	#reader-mode-button,
+	toolbaritem[data-extensionid]
+) {
+	display: revert !important;
 }
 
-/* Reserve only the visible sliver while tucked away. Grow the page's bottom
-   inset with the bar so it never covers page content or Tridactyl's command line. */
-:root:not([inFullscreen]) > body > #browser {
-	margin-bottom: 3px !important;
+/* Expand to the full toolbar on hover or keyboard focus. */
+#nav-bar:hover,
+#nav-bar:focus-within {
+	--urlbar-height-setting: var(--urlbar-expanded-height);
+	height: var(--urlbar-expanded-height) !important;
+	min-height: var(--urlbar-expanded-height) !important;
+}
+
+/* Restore the native navigation and site-information controls while expanded. */
+#nav-bar:is(:hover, :focus-within) :is(
+	#back-button,
+	#forward-button,
+	#reload-button,
+	#stop-button,
+	#home-button,
+	#library-button,
+	#fxa-toolbar-menu-button,
+	#identity-box,
+	#pageActionButton,
+	#star-button-box,
+	#reader-mode-button,
+	#pocket-button,
+	#urlbar-zoom-button,
+	#tracking-protection-icon-container,
+	#urlbar-searchmode-switcher,
+	#searchmode-switcher-chicklet
+) {
+	display: revert !important;
+}
+
+/* Reserve space so neither page content nor Tridactyl is covered. */
+:root:not([inFullscreen]) #browser,
+:root:not([inFullscreen]) #customization-container {
+	margin-bottom: var(--urlbar-height-setting) !important;
 	transition: margin-bottom 160ms ease-out !important;
 }
 
-:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) > body > #browser {
-	margin-bottom: var(--urlbar-height-setting) !important;
+:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) #browser,
+:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) #customization-container {
+	margin-bottom: var(--urlbar-expanded-height) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	#nav-bar,
-	:root:not([inFullscreen]) > body > #browser {
+	:root:not([inFullscreen]) #browser,
+	:root:not([inFullscreen]) #customization-container {
 		transition: none !important;
 	}
 }
@@ -432,8 +553,48 @@ tab {
 	display: none !important;
 }
 
-:root[inFullscreen] > body > #browser {
+:root[inFullscreen] #browser,
+:root[inFullscreen] #customization-container {
 	margin-bottom: 0 !important;
+}
+
+/* Firefox 163: the address bar is a popover and its results are a second popover.
+   Open the results upward from the bottom-anchored bar, full width. */
+#urlbar > .urlbarView {
+	position: fixed !important;
+	inset: auto 0 var(--urlbar-expanded-height) 0 !important;
+	width: auto !important;
+	height: max-content !important;
+	max-height: 60vh !important;
+	margin: 0 !important;
+	border: 0 !important;
+	border-top: 1px solid var(--qute-selected) !important;
+	background: var(--qute-bg) !important;
+}
+
+#urlbar > .urlbar-background {
+	height: 100% !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	outline: 0 !important;
+	box-shadow: none !important;
+	background: var(--qute-bg) !important;
+}
+
+#urlbar[focused] > .urlbar-background {
+	background: var(--qute-surface) !important;
+}
+
+#urlbar-results {
+	flex: 0 0 auto !important;
+	height: auto !important;
+	max-height: 60vh !important;
+}
+
+#urlbar,
+#urlbar > .urlbar-input-container {
+	--urlbar-border-radius: 0px;
+	border-radius: 0 !important;
 }
 
 #titlebar {
@@ -449,63 +610,70 @@ tab {
 	z-index: auto !important;
 }
 
-/* Show when toolbox is focused, like when urlbar has received focus */
-#navigator-toolbox:focus-within > .browser-toolbar {
-	transform: translateY(0);
-	opacity: 1;
+/* --- COMPACT CONTEXT MENUS ---------------------------- */
+
+/* Keep website/context menus proportionate without affecting page scale. */
+menupopup,
+panel,
+#contentAreaContextMenu,
+#tabContextMenu,
+#toolbar-context-menu,
+#placesContext,
+#appMenu-popup {
+	--arrowpanel-menuitem-padding: 2px 6px !important;
+	--panel-background: var(--qute-bg) !important;
+	--panel-color: var(--qute-fg) !important;
+	--panel-border-color: var(--qute-selected) !important;
+	background-color: var(--qute-bg) !important;
+	color: var(--qute-fg) !important;
+	font-size: var(--ui-font-size) !important;
 }
 
-/* Show when toolbox is hovered */
-#titlebar:hover ~ .browser-toolbar,
-.browser-titlebar:hover ~ :is(#nav-bar, #PersonalToolbar),
-#nav-bar:hover,
-#nav-bar:hover + #PersonalToolbar {
-	transform: translateY(0);
-	opacity: 1;
+menupopup > menu:hover:not([disabled]),
+menupopup > menuitem:hover:not([disabled]),
+.panel-subview-body .toolbarbutton-1:hover {
+	background-color: var(--qute-selected) !important;
+	color: var(--qute-cyan) !important;
 }
 
-:root[sessionrestored] #urlbar[popover] {
-	opacity: 0;
-	pointer-events: none;
-	transform: translateY(var(--uc-navbar-transform));
+menupopup > menu,
+menupopup > menuitem,
+.menu-iconic,
+.menuitem-iconic {
+	padding-block: 2px !important;
+	min-height: 20px !important;
 }
 
-#mainPopupSet:has(> [panelopen]:not(
-	#ask-chat-shortcuts,
-	#selection-shortcut-action-panel,
-	#chat-shortcuts-options-panel,
-	#tab-preview-panel
-)) ~ toolbox #urlbar[popover],
-.browser-titlebar:is(:hover, :focus-within) ~ #nav-bar #urlbar[popover],
-#nav-bar:is(:hover, :focus-within) #urlbar[popover],
-#urlbar-container > #urlbar[popover]:is([focused], [open]) {
-	opacity: 1;
-	pointer-events: auto;
-	transform: translateY(0);
+menupopup menuitem .menu-text,
+menupopup menu .menu-text,
+menupopup menuitem .menu-iconic-text,
+menupopup menu .menu-iconic-text,
+menupopup menuitem .menu-accel-text {
+	font-size: var(--ui-font-size) !important;
 }
 
-/* This ruleset is separate, because not having :has support breaks other selectors as well */
-#mainPopupSet:has(> [panelopen]:not(
-	#ask-chat-shortcuts,
-	#selection-shortcut-action-panel,
-	#chat-shortcuts-options-panel,
-	#tab-preview-panel
-)) ~ #navigator-toolbox > .browser-toolbar {
-	transform: translateY(0);
-	opacity: 1;
-}
+/* --- LINUX ADDITIONS ---------------------------------- */
 
-/* --- QUTEBROWSER COLORS FOR POPUPS ---------------------- */
-
-#urlbar-results, .urlbarView { background: var(--qb-bg) !important; color: var(--qb-fg) !important; }
-.urlbarView-row:nth-child(even) { background: var(--qb-alt); }
-.urlbarView-title strong, .urlbarView-url strong { color: var(--qb-accent) !important; }
-menupopup, panel { font-family: var(--urlbar-font); font-size: var(--ui-font-size); }
-menupopup > menu[_moz-menuactive], menupopup > menuitem[_moz-menuactive] {
-	background: var(--qb-sel) !important;
-	color: var(--qb-fg) !important;
-}
-
-/* --- HIDE MENUBAR (qutebrowser has none) ---------------- */
-
+/* macOS has a global menubar; hide the in-window one here. */
 #toolbar-menubar { display: none !important; }
+
+/* Current Firefox names for the urlbar go/revert buttons. */
+.urlbar-go-button, #urlbar-revert-button-container { display: none !important; }
+
+/* numbering tabs, qutebrowser style: "[icon] 1: title" */
+#tabbrowser-tabs { counter-reset: tab-counter; }
+.tabbrowser-tab { counter-increment: tab-counter; }
+.tabbrowser-tab .tab-icon-stack { order: 0; }
+.tabbrowser-tab .tab-content::before {
+	content: counter(tab-counter) ":";
+	order: 1;
+	margin-inline: 0 0.4em;
+	white-space: pre;
+	color: inherit;
+}
+.tabbrowser-tab .tab-label-container { order: 2; }
+
+/* Also keep these out of the idle bar. */
+#nav-bar:not(:hover, :focus-within) :is(#sidebar-button, #developer-button, .searchmode-switcher) {
+	display: none !important;
+}

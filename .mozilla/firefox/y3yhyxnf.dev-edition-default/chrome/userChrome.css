@@ -17,7 +17,7 @@
 	--toolbar-bgcolor: var(--qb-bg) !important;
 	--tab-font: 'Victor Mono SemiBold', 'Victor Mono';
 	--urlbar-font: 'Victor Mono SemiBold', 'Victor Mono';
-	--ui-font-size: 10pt;	/* qutebrowser: 10pt on roc, 12pt elsewhere */
+	--ui-font-size: 12pt;	/* local compact-font preference */
 
 	/* url dropdown / menus / panels like qutebrowser's completion + contextmenu */
 	--arrowpanel-background: var(--qb-bg) !important;
@@ -36,7 +36,9 @@
 
 	/* try increasing if you encounter problems */
 	--navbar-height-setting: 26px;
-	--tab-min-height: 22px !important;
+	--urlbar-height-setting: var(--navbar-height-setting);
+	--uc-navbar-transform: calc(0px - var(--navbar-height-setting));
+	--tab-min-height: 16px !important;
 
 	/* I don't recommend you touch this unless you know what you're doing */
 	--arrowpanel-menuitem-padding: 2px !important;
@@ -109,8 +111,9 @@ toolbar .toolbarbutton-1 { padding: 0 0 !important; }
 	margin-right: 0 !important;
 	padding-top: 0 !important;
 	padding-bottom: 0 !important;
-	font-family: var(--urlbar-font, 'monospace');
-	font-size: var(--ui-font-size);
+	font-family: var(--urlbar-font, 'monospace') !important;
+	font-size: 12pt !important;
+	font-weight: 600 !important;
 }
 
 #urlbar {
@@ -118,6 +121,22 @@ toolbar .toolbarbutton-1 { padding: 0 0 !important; }
 	--urlbar-height: var(--navbar-height-setting) !important;
 	--urlbar-toolbar-height: var(--navbar-height-setting) !important;
 	min-height: var(--navbar-height-setting) !important;
+	font-family: var(--urlbar-font) !important;
+	font-size: 12pt !important;
+	font-weight: 600 !important;
+}
+
+#urlbar-background,
+#urlbar-input-container {
+	background: var(--qb-bg) !important;
+	border-color: transparent !important;
+	box-shadow: none !important;
+}
+
+#urlbar[focused] > #urlbar-background {
+	background: var(--qb-bg) !important;
+	outline: 1px solid var(--qb-accent) !important;
+	outline-offset: -1px !important;
 }
 
 .urlbar {
@@ -128,6 +147,10 @@ toolbar .toolbarbutton-1 { padding: 0 0 !important; }
 #urlbar-input {
 	margin-left: 0.4em !important;
 	margin-right: 0.4em !important;
+	font-family: 'Victor Mono', monospace !important;
+	font-size: 12pt !important;
+	font-weight: 600 !important;
+	color: #e6f9f7 !important;
 }
 #urlbar > .urlbar-input-container {
 	padding: 0 0.4em 0 0 !important;
@@ -350,39 +373,67 @@ tab {
 	margin-top: 0 !important;
 }
 
-/* --- AUTOHIDE NAVBAR ---------------------------------- */
+/* --- BOTTOM NAVBAR ------------------------------------ */
 
-:root {
-	--uc-navbar-transform: calc(0px - var(--navbar-height-setting));
-}
-
-#navigator-toolbox > div {
-	display: contents;
-}
-
-:root[sessionrestored] :where(
-	#nav-bar,
-	#PersonalToolbar,
-	#tab-notification-deck,
-	.global-notificationbox
-) {
-	transform: translateY(var(--uc-navbar-transform));
-}
-
-:root:is([customizing], [chromehidden*="toolbar"]) :where(
-	#nav-bar,
-	#PersonalToolbar,
-	#tab-notification-deck,
-	.global-notificationbox
-) {
-	transform: none !important;
+/* Keep tabs at the top; pin only the address/navigation bar to the window. */
+#nav-bar {
+	--urlbar-peek-height: 3px;
+	box-sizing: border-box !important;
+	position: fixed !important;
+	display: -webkit-box !important;
+	inset-inline: 0 !important;
+	bottom: 0 !important;
+	z-index: 20 !important;
+	height: var(--urlbar-height-setting) !important;
+	min-height: var(--urlbar-height-setting) !important;
+	padding: 0 !important;
 	opacity: 1 !important;
+	transform: translateY(calc(100% - var(--urlbar-peek-height))) !important;
+	transition: transform 160ms ease-out !important;
+	--toolbar-bgcolor: #03090e !important;
+	--toolbar-field-background-color: #03090e !important;
+	--toolbar-field-focus-background-color: #03090e !important;
+	--toolbar-field-focus-border-color: transparent !important;
+	background: #03090e !important;
+	border: 0 !important;
+	border-top: 1px solid #1e425a !important;
 }
 
-#nav-bar:not([customizing]) {
-	opacity: 0;
-	position: relative;
-	z-index: 2;
+/* Firefox's toolbar layout needs this flexing target with a fixed toolbar. */
+#nav-bar-customization-target {
+	-webkit-box-flex: 1 !important;
+}
+
+/* Reveal fully for pointer hover and keyboard focus. */
+#nav-bar:hover,
+#nav-bar:focus-within {
+	transform: none !important;
+}
+
+/* Reserve only the visible sliver while tucked away. Grow the page's bottom
+   inset with the bar so it never covers page content or Tridactyl's command line. */
+:root:not([inFullscreen]) > body > #browser {
+	margin-bottom: 3px !important;
+	transition: margin-bottom 160ms ease-out !important;
+}
+
+:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) > body > #browser {
+	margin-bottom: var(--urlbar-height-setting) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#nav-bar,
+	:root:not([inFullscreen]) > body > #browser {
+		transition: none !important;
+	}
+}
+
+:root[inFullscreen] #nav-bar {
+	display: none !important;
+}
+
+:root[inFullscreen] > body > #browser {
+	margin-bottom: 0 !important;
 }
 
 #titlebar {
@@ -442,11 +493,6 @@ tab {
 )) ~ #navigator-toolbox > .browser-toolbar {
 	transform: translateY(0);
 	opacity: 1;
-}
-
-/* Move up the content view */
-:root[sessionrestored]:not([chromehidden~="toolbar"]) > body > #browser {
-	margin-top: var(--uc-navbar-transform);
 }
 
 /* --- QUTEBROWSER COLORS FOR POPUPS ---------------------- */

@@ -16,8 +16,8 @@ config.window_padding = {
 }
 
 config.keys = {
-  -- Turn off the default CMD-m Hide action, allowing CMD-m to
-  -- be potentially recognized and handled by the tab
+  -- Turn off the default Alt+Enter action so the key can be
+  -- recognized and handled by the application running in the terminal
   {
     key = 'Enter',
     mods = 'ALT',

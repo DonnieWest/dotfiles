@@ -10,6 +10,19 @@
                  navic (require :nvim-navic)
                  data-path (vim.fn.stdpath :data)
                  lazy-path (fn [path] (.. data-path :/lazy/ path))
+                 ;; Prefer the standalone IntelliJ server; Homebrew's kotlin-lsp
+                 ;; cask bundles it beside the legacy launcher.
+                 kotlin-lsp-cmd (let [direct (vim.fn.exepath :intellij-server)
+                                      launcher (vim.fn.exepath :kotlin-lsp)
+                                      real (and (not= launcher "")
+                                                (vim.uv.fs_realpath launcher))
+                                      bundled (and real
+                                                   (.. (vim.fs.dirname real)
+                                                       :/bin/intellij-server))]
+                                  (if (not= direct "") [direct :--stdio]
+                                      (and bundled (vim.uv.fs_stat bundled))
+                                      [bundled :--stdio]
+                                      [:intellij-server :--stdio]))
                  gradle-ls-bin (lazy-path :vscode-gradle/gradle-language-server/build/install/gradle-language-server/bin/gradle-language-server)
                  gradle-ls-wrapper (.. (vim.fn.stdpath :config)
                                        :/scripts/vscode-gradle-language-server-stdio.js)
@@ -40,7 +53,7 @@
                           ;; *and* Java: analysis, inspections, formatting, and
                           ;; the JVM debugger used by nvim-dap (see dap.fnl).
                           ;; Root = the Gradle settings dir, not the module dir.
-                          :kotlin_lsp {:cmd [:intellij-server :--stdio]
+                          :kotlin_lsp {:cmd kotlin-lsp-cmd
                                        :filetypes [:kotlin :java]
                                        :root_markers [[:settings.gradle.kts
                                                        :settings.gradle]

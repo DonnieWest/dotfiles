@@ -18,7 +18,9 @@ set clipboard+=unnamedplus
 nnoremap ! :!
 nnoremap ; :
 
-"Make visual selection more sane
+" Make visual selection more sane. Ctrl+V is intercepted as paste by macOS,
+" so vv remains an application-independent path to characterwise Visual mode.
+nnoremap   vv      v
 nnoremap    v   <C-V>
 nnoremap <C-V>     v
 

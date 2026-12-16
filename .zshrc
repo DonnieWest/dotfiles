@@ -947,3 +947,5 @@ studio() {
     fi
   fi
 }
+# Let pi-cursor-sdk bridge Pi built-in tools into local Cursor runs.
+export PI_CURSOR_EXPOSE_BUILTIN_TOOLS=1

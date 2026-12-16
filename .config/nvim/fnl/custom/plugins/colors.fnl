@@ -202,6 +202,7 @@
                            :surface "#0c2132"
                            :selection "#1e425a"
                            :muted "#4b91a3"
+                           :hint "#3b7280"
                            :foreground "#e6f9f7"
                            :light "#b0e3e4"
                            :cool "#33c2de"
@@ -418,7 +419,7 @@
                                  :bg palette.cool_bright
                                  :bold true})
              (set-hl :ColorColumn {:bg palette.surface})
-             (set-hl :LspInlayHint {:fg palette.muted :italic true})
+             (set-hl :LspInlayHint {:fg palette.hint :italic true})
              (set-hl :DiagnosticError {:fg palette.error})
              (set-hl :DiagnosticWarn {:fg palette.warm})
              (set-hl :DiagnosticInfo {:fg palette.cool})

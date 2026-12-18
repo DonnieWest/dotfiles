@@ -79,6 +79,8 @@ EOF
 
 cat > "$root/chromium-flags.conf" <<EOF
 --force-device-scale-factor=$HOST_CHROMIUM_SCALE
+--force-dark-mode
+--load-extension=$HOME/.config/chromium-qute/vimium-c,$HOME/.config/chromium-qute/theme
 EOF
 
 cat > "$root/electron-flags.conf" <<EOF

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Gotham-Noir-Ultra (qutebrowser)",
+  "version": "1.0",
+  "description": "Chromium theme mirroring ~/.config/qutebrowser/config.py and the Firefox userChrome.css palette.",
+  "theme": {
+    "colors": {
+      "frame": [3, 9, 14],
+      "frame_inactive": [3, 9, 14],
+      "frame_incognito": [12, 33, 50],
+      "frame_incognito_inactive": [12, 33, 50],
+      "toolbar": [30, 66, 90],
+      "toolbar_button_icon": [139, 233, 253],
+      "tab_text": [139, 233, 253],
+      "tab_background_text": [230, 249, 247],
+      "bookmark_text": [230, 249, 247],
+      "omnibox_background": [3, 9, 14],
+      "omnibox_text": [230, 249, 247],
+      "ntp_background": [3, 9, 14],
+      "ntp_text": [230, 249, 247],
+      "ntp_link": [139, 233, 253],
+      "ntp_section": [12, 33, 50],
+      "button_background": [3, 9, 14]
+    },
+    "properties": {
+      "ntp_background_alignment": "center",
+      "ntp_background_repeat": "no-repeat"
+    }
+  }
+}

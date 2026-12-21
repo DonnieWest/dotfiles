@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 
+. "$HOME/.config/sketchybar/settings.sh"
+
 CONFIG_DIR="$HOME/.config/sketchybar"
-FG=0xffe6f9f7
 
 set_available() {
   orientation=$1

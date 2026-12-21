@@ -7,7 +7,8 @@ private let productID = 0xD026
 private let usagePage = 0xFF60
 private let usage = 0x61
 private let reportLength = 32
-private let pollInterval: TimeInterval = 0.5
+private let activeInterval: TimeInterval = 0.5
+private let idleInterval: TimeInterval = 1
 private let reconnectInterval: TimeInterval = 2
 
 private struct NapeStatus: Equatable {
@@ -229,12 +230,16 @@ private func watch() -> Never {
             lastState = state
         }
 
-        var pollCount = 0
+        // Back off orientation reads after five stable seconds, without
+        // stretching the existing two-second DPI check interval.
+        var activeUntil = ProcessInfo.processInfo.systemUptime + 5
+        var nextDPI = ProcessInfo.processInfo.systemUptime + 2
         while let orientation = session.readOrientation() {
             status = NapeStatus(orientation: orientation, dpi: status.dpi)
-            pollCount += 1
+            let now = ProcessInfo.processInfo.systemUptime
 
-            if pollCount % 4 == 0 {
+            if now >= nextDPI {
+                nextDPI = now + 2
                 guard let dpi = session.readDPI() else { break }
                 status = NapeStatus(orientation: status.orientation, dpi: dpi)
             }
@@ -243,8 +248,9 @@ private func watch() -> Never {
             if state != lastState {
                 triggerSketchyBar(state)
                 lastState = state
+                activeUntil = now + 5
             }
-            Thread.sleep(forTimeInterval: pollInterval)
+            Thread.sleep(forTimeInterval: now < activeUntil ? activeInterval : idleInterval)
         }
 
         // A query failure does not necessarily mean the USB device was removed.

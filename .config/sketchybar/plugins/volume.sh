@@ -1,5 +1,7 @@
 #!/usr/bin/env sh
 
+. "$HOME/.config/sketchybar/settings.sh"
+
 if [ "$SENDER" = "volume_change" ] && [ -n "$INFO" ]; then
   volume="$INFO"
   muted=false
@@ -13,7 +15,7 @@ else
 fi
 
 if [ "$muted" = "true" ]; then
-  sketchybar --set "$NAME" label="muted" label.color=0xffff5555
+  sketchybar --set "$NAME" label="muted" label.color="$RED"
 else
-  sketchybar --set "$NAME" label="${volume:-0}%" label.color=0xffe6f9f7
+  sketchybar --set "$NAME" label="${volume:-0}%" label.color="$FG"
 fi

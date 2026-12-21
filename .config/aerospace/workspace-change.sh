@@ -12,4 +12,5 @@ if [ -n "$previous" ]; then
 fi
 
 sketchybar --trigger aerospace_workspace_change \
-  FOCUSED_WORKSPACE="$focused"
+  FOCUSED_WORKSPACE="$focused" \
+  PREVIOUS_WORKSPACE="$previous"

@@ -5,13 +5,7 @@ PLUGIN_DIR="$CONFIG_DIR/plugins"
 
 FONT="Victor Mono:Semibold:14.0"
 ICON_FONT="VictorMono Nerd Font:Semibold:15.0"
-BG=0xff03090e
-FG=0xffe6f9f7
-GREEN=0xff50fa7b
-CYAN=0xff8be9fd
-BLUE=0xff0c2132
-RED=0xffff5555
-YELLOW=0xffffb86c
+. "$CONFIG_DIR/settings.sh"
 
 sketchybar \
   --bar height=40 \
@@ -35,7 +29,6 @@ sketchybar \
   icon.padding_right=2 \
   label.padding_left=2 \
   label.padding_right=2 \
-  --remove aerospace.workspaces \
   --add event aerospace_workspace_change \
   --add event nape_status_changed \
   --add item aerospace.watcher left \
@@ -44,13 +37,15 @@ sketchybar \
     updates=on \
     script="$PLUGIN_DIR/aerospace_focus.sh" \
   --subscribe aerospace.watcher aerospace_workspace_change \
+  --default \
+    icon.padding_left=8 icon.padding_right=4 \
+    label.padding_left=2 label.padding_right=8 \
   --add item wifi right \
   --set wifi \
     update_freq=60 \
     script="$PLUGIN_DIR/wifi.sh" \
     icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
+  --subscribe wifi wifi_change system_woke \
   --add item nape right \
   --set nape \
     drawing=off \
@@ -76,35 +71,28 @@ sketchybar \
     update_freq=2 \
     script="$PLUGIN_DIR/volume.sh" \
     icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
-  --subscribe volume volume_change \
+  --subscribe volume volume_change system_woke \
   --add item corne_battery right \
   --set corne_battery \
     update_freq=300 \
     script="$PLUGIN_DIR/corne_battery.sh" \
     icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
   --add item battery right \
   --set battery \
     updates=on \
     update_freq=60 \
     script="$PLUGIN_DIR/battery.sh" \
     icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
-  --subscribe battery power_source_change \
+  --subscribe battery power_source_change system_woke \
   --add item clock right \
   --set clock \
     update_freq=60 \
     script="$PLUGIN_DIR/clock.sh" \
     icon= \
-    icon.padding_left=8 icon.padding_right=4 \
-    label.padding_left=2 label.padding_right=8 \
+  --subscribe clock system_woke \
   --hotload on
 
-for workspace in 01 02 03 04 05 06 07 08 09 10; do
+for workspace in $WORKSPACES; do
   case "$workspace" in
     01) label=Browser ;;
     02) label=Chat ;;
@@ -132,5 +120,8 @@ for workspace in 01 02 03 04 05 06 07 08 09 10; do
 done
 
 "$PLUGIN_DIR/aerospace_workspaces.sh"
-NAME=volume SENDER=forced "$PLUGIN_DIR/volume.sh"
+# Populate slow-polling items immediately without forcing the Nape HID reader.
+for item in clock volume wifi battery corne_battery; do
+  NAME="$item" SENDER=forced "$PLUGIN_DIR/$item.sh" &
+done
 "$PLUGIN_DIR/nape_watch.sh"

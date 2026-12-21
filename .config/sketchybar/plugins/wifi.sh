@@ -1,20 +1,22 @@
 #!/usr/bin/env sh
 
-network_info="$(scutil --nwi 2>/dev/null)"
-IP_ADDRESS="$(printf '%s\n' "$network_info" | awk -F: '/address/ { gsub(/[[:space:]]/, "", $2); print $2; exit }')"
-IS_VPN="$(printf '%s\n' "$network_info" | awk '/utun/ { print $1; exit }')"
-
-if [ -n "$IS_VPN" ]; then
-	ICON=""
-	LABEL="VPN"
-elif [ -n "$IP_ADDRESS" ]; then
-	ICON=""
-	LABEL=$IP_ADDRESS
-else
-	ICON=""
-	LABEL="Not Connected"
-fi
-
-sketchybar --set "$NAME" \
-	icon="$ICON" \
-	label="$LABEL"
+# Prefer the primary IPv4 address, with IPv6 as a fallback. A secondary
+# utun alone isn't evidence that the default connection is a VPN.
+network="$(scutil --nwi 2>/dev/null | awk '
+  $2 == ":" && $3 == "flags" { interface = $1 }
+  $1 == "address" && $2 == ":" && interface != "" {
+    print interface, $3
+    exit
+  }')"
+case "$network" in
+  utun*|ppp*|ipsec*) icon= label=VPN ;;
+  '') icon= label='Not Connected' ;;
+  *)
+    # A split-tunnel VPN may leave the primary interface unchanged.
+    case "$(scutil --nc list 2>/dev/null)" in
+      *'(Connected)'*) icon= label=VPN ;;
+      *) icon= label=${network#* } ;;
+    esac
+    ;;
+esac
+sketchybar --set "$NAME" icon="$icon" label="$label"

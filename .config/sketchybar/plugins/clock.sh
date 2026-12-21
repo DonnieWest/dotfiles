@@ -1,3 +1,6 @@
 #!/usr/bin/env sh
 
-sketchybar --set "$NAME" label="$(date '+%m-%d-%Y %l:%M %p')"
+# Schedule the next tick at the minute boundary, including after wake.
+now=$(date '+%S %m-%d-%Y %l:%M %p') || exit 0
+seconds=${now%% *}
+sketchybar --set "$NAME" label="${now#* }" update_freq="$((60 - ${seconds#0}))"

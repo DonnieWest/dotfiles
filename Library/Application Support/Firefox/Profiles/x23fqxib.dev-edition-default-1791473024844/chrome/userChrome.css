@@ -479,7 +479,7 @@ tab {
 }
 
 /* Restore only Firefox's normal toolbar controls and extension buttons while expanded. */
-#nav-bar:is(:hover, :focus-within) :is(
+:is(#nav-bar:hover, #nav-bar:focus-within, :root:has(#mainPopupSet > [panelopen]) #nav-bar) :is(
 	#back-button,
 	#forward-button,
 	#reload-button,
@@ -500,14 +500,15 @@ tab {
 
 /* Expand to the full toolbar on hover or keyboard focus. */
 #nav-bar:hover,
-#nav-bar:focus-within {
+#nav-bar:focus-within,
+:root:has(#mainPopupSet > [panelopen]) #nav-bar {
 	--urlbar-height-setting: var(--urlbar-expanded-height);
 	height: var(--urlbar-expanded-height) !important;
 	min-height: var(--urlbar-expanded-height) !important;
 }
 
 /* Restore the native navigation and site-information controls while expanded. */
-#nav-bar:is(:hover, :focus-within) :is(
+:is(#nav-bar:hover, #nav-bar:focus-within, :root:has(#mainPopupSet > [panelopen]) #nav-bar) :is(
 	#back-button,
 	#forward-button,
 	#reload-button,
@@ -535,8 +536,8 @@ tab {
 	transition: margin-bottom 160ms ease-out !important;
 }
 
-:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) #browser,
-:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within) #customization-container {
+:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within, #mainPopupSet > [panelopen]) #browser,
+:root:not([inFullscreen]):has(#nav-bar:hover, #nav-bar:focus-within, #mainPopupSet > [panelopen]) #customization-container {
 	margin-bottom: var(--urlbar-expanded-height) !important;
 }
 

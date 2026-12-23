@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>local.mac-shortcuts.kanata</string>
+<key>ProgramArguments</key><array>
+<string>/bin/sh</string>
+<string>-c</string>
+<string>cd /Library/MacShortcuts &amp;&amp; /usr/bin/shasum -a 256 -c kanata.sha256 &amp;&amp; exec /opt/homebrew/bin/kanata -c /Library/MacShortcuts/kanata.kbd</string>
+</array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>Crashed</key><true/></dict>
+</dict></plist>

@@ -1,0 +1,129 @@
+;; Run goku -A to preview, goku to update the Goku profile only.
+;; Device-specific simple modifications stay in Karabiner.
+{:profiles {:Goku {:default true :sim 50 :delay 500 :alone 1000 :held 500}}
+ :devices {:internal [{:is_built_in_keyboard true :is_keyboard true}]}
+ :applications
+ {:terminals ["^com\\.apple\\.Terminal$"
+                "^com\\.googlecode\\.iterm2$"
+                "^co\\.zeit\\.hyperterm$"
+                "^co\\.zeit\\.hyper$"
+                "^io\\.alacritty$"
+                "^org\\.alacritty$"
+                "^net\\.kovidgoyal\\.kitty$"
+                "^com\\.mitchellh\\.ghostty$"]
+  :excluded ["^com\\.microsoft\\.rdc$"
+                "^com\\.microsoft\\.rdc\\."
+                "^net\\.sf\\.cord$"
+                "^com\\.thinomenon\\.RemoteDesktopConnection$"
+                "^com\\.itap-mobile\\.qmote$"
+                "^com\\.nulana\\.remotixmac$"
+                "^com\\.p5sys\\.jump\\.mac\\.viewer$"
+                "^com\\.p5sys\\.jump\\.mac\\.viewer\\."
+                "^com\\.teamviewer\\.TeamViewer$"
+                "^com\\.vmware\\.horizon$"
+                "^com\\.2X\\.Client\\.Mac$"
+                "^com\\.OpenText\\.Exceed-TurboX-Client$"
+                "^com\\.realvnc\\.vncviewer$"
+                "^com\\.citrix\\.receiver\\.icaviewer"
+                "^com\\.vmware\\.fusion$"
+                "^com\\.vmware\\.horizon$"
+                "^com\\.vmware\\.view$"
+                "^com\\.parallels\\.desktop$"
+                "^com\\.parallels\\.vm$"
+                "^com\\.parallels\\.desktop\\.console$"
+                "^org\\.virtualbox\\.app\\.VirtualBoxVM$"
+                "^com\\.citrix\\.XenAppViewer$"
+                "^com\\.vmware\\.proxyApp\\."
+                "^com\\.parallels\\.winapp\\."
+                "^com\\.utmapp\\.UTM$"
+                "^com\\.apple\\.Terminal$"
+                "^com\\.googlecode\\.iterm2$"
+                "^co\\.zeit\\.hyperterm$"
+                "^co\\.zeit\\.hyper$"
+                "^io\\.alacritty$"
+                "^org\\.alacritty$"
+                "^net\\.kovidgoyal\\.kitty$"
+                "^com\\.mitchellh\\.ghostty$"
+                "^org\\.gnu\\.Emacs$"
+                "^org\\.gnu\\.AquamacsEmacs$"
+                "^org\\.gnu\\.Aquamacs$"
+                "^org\\.pqrs\\.unknownapp\\.conkeror$"]}
+ :main
+ [{:des "Map Control_Shift + C/V to copy/paste in term (ala Linux)"
+    :rules
+    [[{:key :c :modi {:mandatory [:control :shift] :optional [:any]}}
+      {:key :c :modi :command} :terminals]
+     [{:key :v :modi {:mandatory [:control :shift] :optional [:any]}}
+      {:key :v :modi :command} :terminals]]}
+  {:des "PC-Style Copy/Paste/Cut"
+    :rules
+    [[{:key :c :modi {:mandatory [:control] :optional [:any]}}
+      {:key :c :modi :left_command} :!excluded]
+     [{:key :v :modi {:mandatory [:control] :optional [:any]}}
+      {:key :v :modi :left_command} :!excluded]
+     [{:key :x :modi {:mandatory [:control] :optional [:any]}}
+      {:key :x :modi :left_command} :!excluded]]}
+
+  ;; Only the built-in keyboard gets the Corne layout. External keyboards
+  ;; keep their firmware layers. Put specific chords before home-row holds.
+  {:des "Right Option + G toggles plain typing (game mode)"
+   :rules [[:g ["game" 0] [:internal :numbers :game]]
+           [:g ["game" 1] [:internal :numbers :!game]]
+           [:right_option ["numbers" 1] :internal {:afterup ["numbers" 0]}]]}
+  {:des "Numbers and navigation"
+   :rules [[:condi :internal :numbers :!game :!function]
+           [:escape :grave_accent_and_tilde] [:tab :delete_forward]
+           [:q :1] [:w :2] [:e :3] [:r :4] [:t :5]
+           [:y :6] [:u :7] [:i :8] [:o :9] [:p :0]
+           [:a :left_control] [:d :left_command] [:f :left_option]
+           [:j :left_arrow] [:k :down_arrow] [:l :up_arrow] [:semicolon :right_arrow]
+           [:m :home] [:comma :page_down] [:period :page_up] [:slash :end]]}
+  {:des "Hold S or K, then Right Option for media"
+   :rules [[:condi :internal :function :numbers :!game]
+           [:j {:ckey :volume_decrement}] [:k {:ckey :volume_increment}] [:l {:ckey :play_or_pause}] [:semicolon {:ckey :fast_forward}]]}
+  {:des "Function and symbols"
+   :rules [[:condi :internal :function :!game]
+           [:delete_or_backspace :delete_forward] [:spacebar :!CS4]
+           [:q :f1] [:w :f2] [:e :f3] [:r :f4] [:t :f5]
+           [:y :f6] [:u :f7] [:i :f8] [:o :f9] [:p :f10]
+           [:h :hyphen] [:j :open_bracket] [:k :close_bracket] [:l :equal_sign]
+           [:semicolon :hyphen] [:quote :grave_accent_and_tilde]
+           [:m :!S9] [:comma :!S0] [:period :!S7] [:slash :backslash]]}
+  {:des "Caps Lock as Control"
+   :rules [[:##caps_lock :left_control :internal]]}
+  ;; Emit the letter on early interruption, not a shortcut. Halt on a
+  ;; completed tap so the delayed cancellation cannot type it twice.
+  {:des "Home row: hold for modifiers, tap for letters"
+   :rules [[:condi :internal :!game :!numbers :!function]
+           [:a nil nil {:alone {:key :a :halt true}
+                        :held :left_control
+                        :delayed {:canceled :a}
+                        :params {:alone 250 :held 250 :delay 250}}]
+           [:s nil nil {:alone {:key :s :halt true}
+                        :held ["function" 1] :afterup ["function" 0]
+                        :delayed {:canceled :s}
+                        :params {:alone 200 :held 200 :delay 200}}]
+           [:d nil nil {:alone {:key :d :halt true}
+                        :held :left_command
+                        :delayed {:canceled :d}
+                        :params {:alone 250 :held 250 :delay 250}}]
+           [:f nil nil {:alone {:key :f :halt true}
+                        :held :left_option
+                        :delayed {:canceled :f}
+                        :params {:alone 250 :held 250 :delay 250}}]
+           [:j nil nil {:alone {:key :j :halt true}
+                        :held :right_control
+                        :delayed {:canceled :j}
+                        :params {:alone 250 :held 250 :delay 250}}]
+           [:k nil nil {:alone {:key :k :halt true}
+                        :held ["function" 1] :afterup ["function" 0]
+                        :delayed {:canceled :k}
+                        :params {:alone 200 :held 200 :delay 200}}]
+           [:l nil nil {:alone {:key :l :halt true}
+                        :held :right_command
+                        :delayed {:canceled :l}
+                        :params {:alone 250 :held 250 :delay 250}}]
+           [:semicolon nil nil {:alone {:key :semicolon :halt true}
+                        :held :right_option
+                        :delayed {:canceled :semicolon}
+                        :params {:alone 250 :held 250 :delay 250}}]]}]}

@@ -37,6 +37,10 @@ sketchybar \
     updates=on \
     script="$PLUGIN_DIR/aerospace_focus.sh" \
   --subscribe aerospace.watcher aerospace_workspace_change \
+  --add item borders.watcher left \
+  --set borders.watcher drawing=off updates=on \
+    script="$HOME/.config/aerospace/borders.sh" \
+  --subscribe borders.watcher space_windows_change aerospace_workspace_change system_woke \
   --default \
     icon.padding_left=8 icon.padding_right=4 \
     label.padding_left=2 label.padding_right=8 \
@@ -70,6 +74,7 @@ sketchybar \
     updates=on \
     update_freq=2 \
     script="$PLUGIN_DIR/volume.sh" \
+    click_script="$HOME/.config/aerospace/audio-output.applescript" \
     icon= \
   --subscribe volume volume_change system_woke \
   --add item corne_battery right \

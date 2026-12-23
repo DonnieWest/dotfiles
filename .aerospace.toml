@@ -4,7 +4,9 @@ config-version = 2
 start-at-login = true
 after-startup-command = [
   'exec-and-forget sketchybar',
+  'exec-and-forget $HOME/.config/aerospace/borders.sh',
 ]
+on-focus-changed = ['exec-and-forget $HOME/.config/aerospace/borders.sh']
 
 exec-on-workspace-change = [
   '/bin/sh',
@@ -25,12 +27,12 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 automatically-unhide-macos-hidden-apps = false
 
 [gaps]
-inner.horizontal = 0
-inner.vertical = 0
-outer.left = 0
-outer.bottom = 0
-outer.top = 0
-outer.right = 0
+inner.horizontal = 2
+inner.vertical = 2
+outer.left = 2
+outer.bottom = 2
+outer.top = 2
+outer.right = 2
 
 [key-mapping]
 preset = 'qwerty'
@@ -73,7 +75,7 @@ cmd-ctrl-up = 'resize height -50'
 cmd-ctrl-right = 'resize width +50'
 
 # Layout toggles
-cmd-alt-f = 'fullscreen'
+cmd-alt-f = ['fullscreen', 'exec-and-forget $HOME/.config/aerospace/borders.sh']
 cmd-shift-space = 'layout floating tiling'
 cmd-space = 'layout floating tiling'
 cmd-h = 'split horizontal'
@@ -117,6 +119,7 @@ alt-ctrl-j = 'workspace --wrap-around prev'
 cmd-shift-z = 'exec-and-forget $HOME/.config/aerospace/move-node-to-previous-workspace.sh'
 
 # Apps
+cmd-ctrl-a = 'exec-and-forget "$HOME/.config/aerospace/audio-output.applescript"'
 cmd-w = 'exec-and-forget open -na "Firefox"'
 cmd-f = 'exec-and-forget open -na Ghostty --args -e yazi "$HOME"'
 

@@ -12,6 +12,9 @@ import {
 import type { EditorTheme, TUI, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { Container, Key, type SelectItem, SelectList, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
+import { registerSessionTools } from "./session-tools.ts";
+import { registerSidebar } from "./sidebar.ts";
+
 const SPINNER_FRAMES = ["·", "•", "●", "•"];
 
 type WorkflowMode = "PLAN" | "BUILD" | "REVIEW";
@@ -96,6 +99,39 @@ function sessionCost(ctx: ExtensionContext): number {
 	return total.cost;
 }
 
+function cacheHitPercent(read: number, prompt: number): number | undefined {
+	if (prompt <= 0) return undefined;
+	const raw = (read / prompt) * 100;
+	// Match opencode: keep one decimal between 99% and 100% so near-full hits stay distinct.
+	if (raw >= 99 && raw < 100) return Math.floor(raw * 10) / 10;
+	return Math.round(raw);
+}
+
+function cacheLabel(ctx: ExtensionContext): string {
+	let sessionRead = 0;
+	let sessionPrompt = 0;
+	let last: { read: number; prompt: number } | undefined;
+	let seenCache = false;
+	for (const entry of ctx.sessionManager.getEntries()) {
+		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+		const usage = (entry.message as AssistantMessage).usage;
+		const read = Math.max(0, usage.cacheRead ?? 0);
+		const write = Math.max(0, usage.cacheWrite ?? 0);
+		const prompt = Math.max(0, usage.input ?? 0) + read + write;
+		if (prompt <= 0) continue;
+		if (read > 0 || write > 0) seenCache = true;
+		sessionRead += read;
+		sessionPrompt += prompt;
+		last = { read, prompt };
+	}
+	if (!last || !seenCache) return "";
+	const session = cacheHitPercent(sessionRead, sessionPrompt);
+	// Like opencode, a cold start (no cache read on the last request) hides the per-request figure.
+	const request = last.read > 0 ? cacheHitPercent(last.read, last.prompt) : undefined;
+	if (request === undefined) return session === undefined ? "" : ` · ${session}% cache (session)`;
+	return ` · ${request}% cache (${session}% session)`;
+}
+
 function quoteUserMarkdown(markdown: string): string {
 	return markdown
 		.split("\n")
@@ -123,6 +159,18 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 	let activeTool: string | undefined;
 	let turnStartedAt: number | undefined;
 	let lastTurnDuration: number | undefined;
+	const liveTools = new Map<string, string>();
+	let latestGoal: string | undefined;
+	const planState = { mode: "build", completed: 0, total: 0 };
+
+	function liveLabels(): string[] {
+		const counts = new Map<string, number>();
+		for (const name of liveTools.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+		return [...counts].map(([name, count]) => {
+			const noun = name === "subagent" ? "subagent" : name === "bash" ? "shell" : name;
+			return `${count} ${noun}${count === 1 ? "" : "s"}`;
+		});
+	}
 
 	function stopSpinner(): void {
 		if (spinnerTimer) clearInterval(spinnerTimer);
@@ -166,23 +214,46 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 			{ placement: "aboveEditor" },
 		);
 
-		ctx.ui.setFooter((_tui, theme) => ({
-			invalidate() {},
-			render(width: number): string[] {
-				const usage = ctx.getContextUsage();
-				const tokens = usage?.tokens === null || usage?.tokens === undefined ? "—" : formatCount(usage.tokens);
-				const percent = usage?.percent === null || usage?.percent === undefined ? "?" : `${Math.round(usage.percent)}%`;
-				const cost = sessionCost(ctx);
-				const left = theme.fg("dim", `   ${ctx.cwd}`);
-				const stats = theme.fg("dim", `${tokens} (${percent}) · $${cost.toFixed(2)}`);
-				const detailsShortcut = `${theme.fg("text", "ctrl+o")} ${theme.fg("dim", "details")}`;
-				const commandsShortcut = `${theme.fg("text", "ctrl+p")} ${theme.fg("dim", "commands")}`;
-				let right = detailsShortcut;
-				if (width >= 60) right = `${detailsShortcut}  ${commandsShortcut}`;
-				if (width >= 85) right = `${stats}  ${right}`;
-				return [joinSides(left, right, width)];
-			},
-		}));
+		ctx.ui.setFooter((tui, theme, footerData) => {
+			const unsubscribe = footerData.onBranchChange(() => tui.requestRender());
+			return {
+				dispose: unsubscribe,
+				invalidate() {},
+				render(width: number): string[] {
+					const usage = ctx.getContextUsage();
+					const tokens = usage?.tokens === null || usage?.tokens === undefined ? "—" : formatCount(usage.tokens);
+					const percent = usage?.percent === null || usage?.percent === undefined ? "?" : `${Math.round(usage.percent)}%`;
+					const core = `${tokens} (${percent}) · $${sessionCost(ctx).toFixed(2)}`;
+					const extras = cacheLabel(ctx).replace(/^ · /, "");
+					const dim = (text: string) => theme.fg("dim", text);
+					const details = `${theme.fg("text", "ctrl+o")} ${dim("details")}`;
+					const commands = `${theme.fg("text", "ctrl+p")} ${dim("commands")}`;
+
+					// Left: goal and live activity outrank the cwd, which is truncated first.
+					const leftParts: string[] = [];
+					const goal = footerData.getExtensionStatuses().get("pi-goal");
+					latestGoal = goal || undefined;
+					if (goal) leftParts.push(theme.fg("accent", goal));
+					for (const label of liveLabels()) leftParts.push(theme.fg("warning", label));
+					const cwd = dim(ctx.cwd);
+					const left = `   ${[...leftParts, cwd].join(dim(" · "))}`;
+					const minLeft = Math.min(visibleWidth(left), leftParts.length > 0 ? 24 : 16);
+
+					// Right: drop the least important groups first, as opencode does.
+					const stats = (text: string) => dim(text);
+					const options = [
+						[stats(extras ? `${core} · ${extras}` : core), details, commands],
+						[stats(core), details, commands],
+						[details, commands],
+						[stats(core), details],
+						[details],
+					];
+					const gap = "  ";
+					const fit = options.find((parts) => visibleWidth(parts.join(gap)) + 2 + minLeft <= width);
+					return [joinSides(left, (fit ?? options[options.length - 1]!).join(gap), width)];
+				},
+			};
+		});
 
 		class OpenCodeEditor extends CustomEditor {
 			private syntheticStart = -1;
@@ -350,6 +421,27 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 		},
 	});
 
+	registerSessionTools(pi);
+	registerSidebar(
+		pi,
+		{
+			modelName,
+			providerName,
+			contextLine: (ctx) => {
+				const usage = ctx.getContextUsage();
+				const tokens = usage?.tokens === null || usage?.tokens === undefined ? "—" : formatCount(usage.tokens);
+				const percent = usage?.percent === null || usage?.percent === undefined ? "?" : `${Math.round(usage.percent)}%`;
+				return `${tokens} tokens (${percent} used)`;
+			},
+			cost: sessionCost,
+			cache: cacheLabel,
+			goal: () => latestGoal,
+			live: liveLabels,
+			plan: () => planState,
+		},
+		() => activeTui,
+	);
+
 	pi.registerCommand("clean-ui", {
 		description: "Toggle the OpenCode-style interface",
 		handler: async (_args, ctx) => {
@@ -365,7 +457,10 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 	});
 
 	pi.events.on("plan-mode:state", (state) => {
-		const next = state as { mode?: string };
+		const next = state as { mode?: string; completed?: number; total?: number };
+		planState.mode = next.mode ?? "build";
+		planState.completed = next.completed ?? 0;
+		planState.total = next.total ?? 0;
 		workflowMode = "BUILD";
 		if (next.mode === "plan") workflowMode = "PLAN";
 		if (next.mode === "review") workflowMode = "REVIEW";
@@ -374,6 +469,7 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 
 	pi.on("session_start", (_event, ctx) => {
 		workflowMode = "BUILD";
+		liveTools.clear();
 		activeTool = undefined;
 		turnStartedAt = undefined;
 		lastTurnDuration = undefined;
@@ -382,11 +478,13 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 
 	pi.on("tool_execution_start", (event) => {
 		activeTool = event.toolName;
+		if (event.toolName === "subagent" || event.toolName === "bash") liveTools.set(event.toolCallId, event.toolName);
 		activeTui?.requestRender();
 	});
 
-	pi.on("tool_execution_end", () => {
+	pi.on("tool_execution_end", (event) => {
 		activeTool = undefined;
+		liveTools.delete(event.toolCallId);
 		activeTui?.requestRender();
 	});
 
@@ -414,6 +512,7 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_shutdown", () => {
+		liveTools.clear();
 		stopSpinner();
 		activeTui = undefined;
 	});

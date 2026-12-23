@@ -1,0 +1,121 @@
+#!/bin/bash
+set -euo pipefail
+cd "$HOME/.config/mac-shortcuts"
+app="$HOME/Applications/Mac Shortcuts.app"
+bin="$app/Contents/MacOS/MacShortcuts"
+cli=/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli
+label=local.mac-shortcuts
+domain="gui/$(id -u)"
+agent="$HOME/Library/LaunchAgents/$label.plist"
+rootdir=/Library/MacShortcuts
+daemon=/Library/LaunchDaemons/$label.kanata.plist
+cfg="$HOME/.config/kanata/kanata.kbd"
+
+running() {
+  launchctl print "$1" 2>/dev/null | awk '/^[[:space:]]*state =/ && !seen {seen=1; ok=($3=="running")} END {exit !ok}'
+}
+stop_agent() {
+  if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
+  rm -f "$agent"
+}
+start_agent() {
+  if running "$domain/$label"; then return; fi
+  [[ -x $bin ]] || { echo "Run $0 build first."; return 1; }
+  stop_agent
+  mkdir -p "$HOME/Library/LaunchAgents"
+  cat > "$agent" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>$label</string>
+<key>ProgramArguments</key><array><string>$bin</string><string>--run</string><string>$PWD/apps.json</string></array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>Crashed</key><true/></dict>
+</dict></plist>
+PLIST
+  plutil -lint "$agent"
+  launchctl bootstrap "$domain" "$agent"
+  sleep 2
+  if ! running "$domain/$label"; then
+    launchctl print "$domain/$label" | grep 'last exit code' || true
+    stop_agent
+    echo "Agent not running. Run $0 request and check Accessibility for $app; current keyboard profile unchanged." >&2
+    return 1
+  fi
+}
+stop_kanata() {
+  if launchctl print "system/$label.kanata" >/dev/null 2>&1; then sudo launchctl bootout "system/$label.kanata"; fi
+  if [[ -f $daemon ]]; then sudo rm "$daemon"; fi
+}
+rollback() {
+  stop_kanata
+  "$cli" --select-profile 'Default profile'
+  stop_agent
+  "$cli" --show-current-profile-name
+}
+case ${1:-status} in
+  build)
+    if running "$domain/$label"; then echo 'Roll back before rebuilding.'; exit 1; fi
+    mkdir -p "$app/Contents/MacOS"
+    cp Info.plist "$app/Contents/Info.plist"
+    swiftc -O Shortcuts.swift -o "$bin"
+    codesign --force --sign - "$app"
+    codesign --verify --strict "$app"
+    "$bin" --test apps.json ;;
+  access)
+    report=$(mktemp)
+    trap 'rm -f "$report"' EXIT
+    open -n --stdout "$report" "$app" --args --access
+    for ((i=0; i<50; i++)); do
+      [[ ! -s $report ]] || break
+      sleep 0.1
+    done
+    [[ -s $report ]] || { echo "No response from Mac Shortcuts." >&2; exit 1; }
+    cat "$report" ;;
+  request)
+    open -n "$app" --args --request ;;
+  swift)
+    [[ ! -e $daemon ]] || { echo 'Roll back Kanata first.'; exit 1; }
+    start_agent
+    "$cli" --select-profile 'Swift shortcuts'
+    "$cli" --show-current-profile-name ;;
+  activate)
+    [[ ! -e $daemon ]] || { echo 'Kanata already installed. Run status or rollback.'; exit 1; }
+    if pgrep -x kanata >/dev/null; then echo 'Stop manual Kanata with physical Left Ctrl+Space+Esc first.'; exit 1; fi
+    [[ -t 0 ]] || { echo "Activate from an interactive terminal."; exit 1; }
+    /opt/homebrew/bin/kanata --check -c "$cfg"
+    plutil -lint kanata.plist
+    # Detect Homebrew replacements before starting a new version as root.
+    checksum=$(mktemp)
+    trap 'rm -f "$checksum"' EXIT
+    /usr/bin/shasum -a 256 /opt/homebrew/bin/kanata > "$checksum"
+    sudo -v
+    sudo install -d -o root -g wheel -m 755 "$rootdir"
+    sudo install -o root -g wheel -m 644 "$checksum" "$rootdir/kanata.sha256"
+    sudo install -o root -g wheel -m 644 "$cfg" "$rootdir/kanata.kbd"
+    start_agent
+    trap 'trap - ERR INT TERM HUP; stop_kanata; "$cli" --select-profile "Swift shortcuts"; exit 1' ERR INT TERM HUP
+    sudo install -o root -g wheel -m 644 kanata.plist "$daemon"
+    "$cli" --select-profile 'Kanata + Swift'
+    sleep 1
+    sudo launchctl bootstrap system "$daemon"
+    sleep 13
+    running "system/$label.kanata"
+    running "$domain/$label"
+    echo 'Test typing now. Type yes and Enter within 60 seconds to keep Kanata, otherwise roll back.'
+    read -r -t 60 answer
+    [[ $answer == yes ]]
+    running "system/$label.kanata"
+    running "$domain/$label"
+    trap - ERR INT TERM HUP
+    echo 'Kanata + Swift enabled.' ;;
+  rollback) rollback ;;
+  status)
+    "$cli" --show-current-profile-name
+    if pgrep -x kanata >/dev/null && ! running "system/$label.kanata"; then
+      echo 'Kanata running outside the managed daemon'
+    fi
+    for service in "$domain/$label" "system/$label.kanata"; do
+      if running "$service"; then echo "$service running"; else echo "$service stopped"; fi
+    done ;;
+  *) echo 'usage: control {build|access|request|swift|activate|status|rollback}' >&2; exit 64 ;;
+esac

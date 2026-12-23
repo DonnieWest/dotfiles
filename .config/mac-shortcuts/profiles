@@ -1,0 +1,21 @@
+#!/bin/bash
+# Clone rather than edit the original profile. Run once before switching.
+set -euo pipefail
+umask 077
+cd "$HOME/.config/karabiner"
+backup="$HOME/.local/state/mac-shortcuts/before"
+mkdir -p "$backup"
+if [[ ! -f $backup/karabiner.json ]]; then cp -p karabiner.json "$backup/"; fi
+cmp "$backup/karabiner.json" karabiner.json
+out=$(mktemp ./profile.XXXXXX)
+trap 'rm -f "$out"' EXIT
+jq -e '
+  if any(.profiles[]; .name == "Swift shortcuts" or .name == "Kanata + Swift") then error("profiles already present") else . end |
+  (.profiles[] | select(.name == "Default profile" and .selected == true)) as $base |
+  ($base | .selected = false | .name = "Swift shortcuts" |
+   .complex_modifications.rules |= map(select(.description != "PC-Style Copy/Paste/Cut" and .description != "Map Control_Shift + C/V to copy/paste in term (ala Linux)"))) as $swift |
+  .profiles += [$swift, ($swift | .name = "Kanata + Swift" |
+    .devices |= map(if .identifiers.is_built_in_keyboard then .ignore = true | .simple_modifications = [] else . end))]
+' karabiner.json > "$out"
+chmod 600 "$out"
+mv "$out" karabiner.json

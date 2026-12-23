@@ -1,5 +1,7 @@
 {
-  "app.thinking.cycle": [],
+  "app.thinking.cycle": [
+    "ctrl+t"
+  ],
   "app.model.cycleForward": [
     "f2"
   ],
@@ -27,5 +29,17 @@
   ],
   "app.message.copy": [
     "ctrl+alt+c"
-  ]
+  ],
+  "app.thinking.toggle": [
+    "ctrl+alt+t"
+  ],
+  "app.editor.external": [
+    "alt+e"
+  ],
+  "tui.altScreen.top": [
+    "ctrl+home",
+    "ctrl+g"
+  ],
+  "tui.altScreen.lineUp": "ctrl+alt+y",
+  "tui.altScreen.lineDown": "ctrl+alt+e"
 }

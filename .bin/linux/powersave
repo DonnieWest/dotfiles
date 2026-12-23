@@ -1,6 +1,6 @@
 #!/bin/bash
 # Power management script — applies AC or battery profile
-# Handles everything except CPU frequency/governor (auto-cpufreq does that)
+# Handles everything except CPU governor, preferences and turbo (cpufreqd does that)
 
 set -euo pipefail
 

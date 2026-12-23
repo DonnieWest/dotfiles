@@ -1,0 +1,15 @@
+[Unit]
+Description=CPU power preferences and turbo (cpufreqd)
+Conflicts=auto-cpufreq.service
+After=auto-cpufreq.service
+
+[Service]
+ExecStart=/usr/local/bin/cpufreqd
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,4 @@
 waydroid-adb.path
-libinput-gestures.service
 mpris-proxy.service
 playerctld.service
 syncthing.service

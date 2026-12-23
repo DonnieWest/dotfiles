@@ -19,9 +19,13 @@ icons = "awesome5"
 music = ""
 
 [[block]]
-block = "custom"
-command = "sed 's/64110://' <(curl 'https://wttr.in/64110?u&format=3' -s)"
+block = "weather"
+format = " $icon $temp "
 interval = 600
+[block.service]
+name = "nws"
+coordinates = ["39.04", "-94.56"]
+units = "imperial"
 
 [[block]]
 block = "music"
@@ -29,8 +33,9 @@ format = " $icon {$combo.str(max_w:50,rot_interval:0.5) |}"
 
 [[block]]
 block = "custom"
-command = "~/.bin/linux/bluetooth-battery"
-interval = 60
+command = "~/.local/bin/barhelper bluetooth"
+persistent = true
+hide_when_empty = true
 
 [[block]]
 block = "net"
@@ -39,18 +44,13 @@ format = "$ssid $ip|disconnected"
 
 [[block]]
 block = "custom"
-command = "/home/igneo676/.config/i3status-rust/check-vpn"
-interval = 5
-
-[[block]]
-block = "custom"
-command = "/home/igneo676/.config/i3status-rust/nape-status.sh"
-interval = 1
+command = "~/.local/bin/barhelper nape"
+persistent = true
 hide_when_empty = true
 
 [[block]]
 block = "custom"
-command = "/home/igneo676/.config/i3status-rust/kanata-layer.sh"
+command = "~/.local/bin/barhelper kanata"
 persistent = true
 hide_when_empty = true
 

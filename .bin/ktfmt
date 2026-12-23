@@ -1,3 +1,0 @@
-#!/bin/sh
-exec java \
-  -jar "$HOME/.bin/ktfmt-0.40-jar-with-dependencies.jar" "$@"

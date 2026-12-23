@@ -1,3 +1,36 @@
+# Drives: USB disks, phones and network shares
 [[mgr.prepend_keymap]]
-on  = "M"
-run = "plugin mount"
+on   = "M"
+run  = 'shell ~/.config/yazi/scripts/drives --block'
+desc = "Drives, phones and network shares"
+
+# All partitions, including internal ones
+[[mgr.prepend_keymap]]
+on   = [ "g", "m" ]
+run  = "plugin mount"
+desc = "Mount manager"
+
+[[mgr.prepend_keymap]]
+on   = "<C-n>"
+run  = 'shell "ripdrag --all --and-exit %s" --orphan'
+desc = "Drag selected files out"
+
+[[mgr.prepend_keymap]]
+on   = "<C-p>"
+run  = 'shell ~/.config/yazi/scripts/drop-in --block'
+desc = "Drop files into this folder"
+
+[[mgr.prepend_keymap]]
+on   = [ "c", "y" ]
+run  = 'shell "~/.config/yazi/scripts/clip %s"'
+desc = "Copy files to the system clipboard"
+
+[[mgr.prepend_keymap]]
+on   = "C"
+run  = 'shell "~/.config/yazi/scripts/compress %s" --block'
+desc = "Compress selected files"
+
+[[mgr.prepend_keymap]]
+on   = "W"
+run  = 'shell "~/.config/yazi/scripts/open-with %s" --block'
+desc = "Open with any app"

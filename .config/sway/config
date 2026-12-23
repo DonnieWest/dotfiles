@@ -37,7 +37,7 @@ exec systemctl --user restart ntfy-links-notify.service
 
 # exec wlsunset -l 39.099724 -L -94.578331
 
-exec swayidle \
+exec swayidle -w \
     timeout 400 '~/.bin/linux/swaylock-wrapper' \
     timeout 600 'swaymsg "output * dpms off"' \
     resume 'swaymsg "output * dpms on"' \
@@ -51,13 +51,12 @@ output * bg $host_wallpaper fill
 
 output eDP-1 scale 1 render_bit_depth 10
 exec_always [ "$(hostname)" = "phoenix" ] && swaymsg 'output eDP-1 scale 1 subpixel rgb color_profile icc ~/.local/share/icc/TPLCD_4161.icm'
+exec_always [ "$(cat /etc/hostname)" = "roc" ] && swaymsg 'output eDP-1 color_profile icc ~/.local/share/icc/ATNA40YK15_vcgt-folded.icm'
 output HEADLESS-1 mode 2000x1200
 
-exec libinput-gestures-setup start
+bindgesture swipe:right workspace next
+bindgesture swipe:left workspace prev
 # exec alsactl --file ~/.config/asound.state restore
-
-# Restore tmux sessions and application windows
-exec ~/.bin/linux/sway-session-restore
 
 # Use Mouse+$mod to drag floating windows to their wanted position
 floating_modifier $mod
@@ -401,7 +400,7 @@ bar {
 # exec blueman-applet
 # exec eventd
 exec mako --config ~/.cache/igneo676-host-config/mako.conf
-exec tasksync start -D
+for_window [app_id="it.catboy.ripdrag"] floating enable, sticky enable
 exec udiskie
 exec nextcloud
 # exec opensnitch-ui

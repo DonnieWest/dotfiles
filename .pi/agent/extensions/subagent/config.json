@@ -1,9 +1,9 @@
 {
   "inlineToolDisplay": "rich",
   "asyncByDefault": false,
-  "fleetView": true,
+  "fleetView": false,
   "fleetViewPlacement": "belowEditor",
-  "asyncWidget": true,
+  "asyncWidget": false,
   "timeoutMs": 1800000,
   "toolTimeoutMs": 600000,
   "maxSubagentSpawnsPerSession": 20,

@@ -5,6 +5,9 @@
     "n": {
       "command": "/new"
     },
+    "a": {
+      "command": "/subagent-sessions"
+    },
     "l": {
       "command": "/resume"
     },

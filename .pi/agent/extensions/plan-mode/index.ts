@@ -302,7 +302,7 @@ Execute the approved plan in this fresh session. Reinspect the repository where 
 
 	// Inject plan/execution context before agent starts
 	pi.on("before_agent_start", async (event, ctx) => {
-		if (event.prompt.includes(PLAN_HANDOFF_MARKER)) {
+		if (event.messageType === "user" && event.prompt.includes(PLAN_HANDOFF_MARKER)) {
 			const handedOffTodos = extractTodoItems(event.prompt);
 			if (handedOffTodos.length > 0) {
 				planModeEnabled = false;

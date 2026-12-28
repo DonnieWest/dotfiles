@@ -10,7 +10,7 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
-import { Container, Key, type SelectItem, SelectList, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { Container, Key, matchesKey, type SelectItem, SelectList, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 import { registerSessionTools } from "./session-tools.ts";
 import { registerSidebar } from "./sidebar.ts";
@@ -315,6 +315,16 @@ export default function cleanUiExtension(pi: ExtensionAPI): void {
 				this.syntheticCount = inserted.length;
 				lines.splice(bottomIndex, 0, ...inserted);
 				return lines;
+			}
+
+			handleInput(data: string): void {
+				// Like OpenCode, ↓ in an empty composer opens the subagent picker when one is available.
+				if (matchesKey(data, Key.down) && this.getText().length === 0 && !this.isShowingAutocomplete()) {
+					const request = { handled: false };
+					pi.events.emit("opencode:session.child.first", request);
+					if (request.handled) return;
+				}
+				super.handleInput(data);
 			}
 
 			handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {

@@ -32,6 +32,7 @@ export default function magicKeywordsExtension(pi: ExtensionAPI): void {
 	let previousThinking: ReturnType<typeof pi.getThinkingLevel> | undefined;
 
 	pi.on("before_agent_start", (event, ctx) => {
+		if (event.messageType !== "user") return;
 		const matched = findKeywords(event.prompt);
 		if (matched.length === 0) return;
 

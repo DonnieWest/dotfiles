@@ -196,6 +196,7 @@ export default function projectMemoryExtension(pi: ExtensionAPI): void {
 	});
 
 	pi.on("before_agent_start", async (event) => {
+		if (event.messageType !== "user") return;
 		const recalled = relevantMemories(await loadMemories(event.systemPromptOptions.cwd), event.prompt, 5);
 		if (recalled.length === 0) return;
 		return {

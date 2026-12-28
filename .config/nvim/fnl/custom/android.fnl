@@ -3,12 +3,16 @@
 ;;   with compiler errors in the quickfix list
 ;; - Google's Android CLI (`android`, ships in SDK cmdline-tools): run/install
 ;;   on a device, emulators, and headless Compose @Preview rendering
-;; - optional `adc` hot-reload commands, when that tool is installed
 ;; Language features, formatting and debugging come from kotlin_lsp
 ;; (JetBrains' IntelliJ server); see plugins/lsp.fnl and plugins/dap.fnl.
 
 (local M {})
 (local kotlin-tools (require :custom.kotlin-tools))
+(local devices-store (require :custom.android-device))
+(local clojure-app (require :custom.android-clojure))
+(local fallback (require :custom.android-fallback))
+(local crash (require :custom.android-crash))
+(local resources (require :custom.android-resources))
 
 (fn notify [msg ?level]
   (vim.notify msg (or ?level vim.log.levels.INFO) {:title :Android}))
@@ -29,11 +33,18 @@
         module (vim.fs.root path [:build.gradle.kts :build.gradle])]
     (if (and module root (vim.startswith module root)) module root)))
 
+(fn clojure-root []
+  (clojure-app.root (current-path)))
+
+;; A Clojure app has no modules: its root is all there is
 (fn project []
-  (let [root (gradle-root)]
+  (let [root (clojure-root)]
     (if root
-        {: root :module (module-dir)}
-        (notify "Not in a Gradle project" vim.log.levels.WARN))))
+        {: root :module root}
+        (let [root (gradle-root)]
+          (if root
+              {: root :module (module-dir)}
+              (notify "Not in an Android project" vim.log.levels.WARN))))))
 
 ;; Gradle task prefix for a module dir: <root>/feature/home -> ":feature:home"
 (fn task-prefix [root module]
@@ -48,19 +59,196 @@
 (fn capitalize [s]
   (pick-values 1 (s:gsub "^%l" string.upper)))
 
-(fn variant-arg [opts]
-  (if (and opts (not= opts.args "")) opts.args :debug))
+(fn read-file [path]
+  (let [f (io.open path :r)]
+    (when f
+      (let [text (f:read :*a)]
+        (f:close)
+        text))))
+
+(fn build-script [dir]
+  (or (read-file (.. dir :/build.gradle.kts))
+      (read-file (.. dir :/build.gradle))))
+
+;;; Variants and the application module -----------------------------------------
+
+;; Names declared in `productFlavors { ... }`: create("x"), register("x") or
+;; a Groovy `x { ... }` block
+(fn flavors [module]
+  (let [text (or (build-script module) "")
+        block (text:match "productFlavors%s*(%b{})")
+        names []]
+    (when block
+      (let [body (block:sub 2 -2)]
+        (each [name (body:gmatch "create%(%s*[\"']([%w_]+)[\"']")]
+          (table.insert names name))
+        (each [name (body:gmatch "register%(%s*[\"']([%w_]+)[\"']")]
+          (table.insert names name))
+        (when (= (length names) 0)
+          (each [name (: (body:gsub "%b{}" "{}") :gmatch "([%a_][%w_]*)%s*{}")]
+            (table.insert names name)))))
+    names))
+
+(fn application? [dir]
+  (let [text (build-script dir)]
+    (and text (not= nil (or (text:find "applicationId" 1 true)
+                            (text:find "com.android.application" 1 true)
+                            (text:find "android%.application%)"))))))
+
+;; The variant to build, lint and test: the one set with :AndroidVariant, else
+;; debug (of the first flavor, if the module has flavors: AGP has no plain
+;; lintDebug or testDebugUnitTest then)
+(fn default-variant [p]
+  (let [saved (devices-store.get p.root :variant)
+        flavor (. (flavors p.module) 1)]
+    (if (not saved) (if flavor (.. flavor :Debug) :debug)
+        ;; a library without the app's flavors has only the build type
+        (or flavor (application? p.module)) saved
+        (saved:find "Debug$") :debug
+        (saved:find "Release$") :release
+        saved)))
+
+(fn variant-arg [p opts]
+  (if (and opts (not= opts.args "")) opts.args (default-variant p)))
+
+;; The current module if it is an app, else the project's first app module
+(fn app-module [p]
+  (if (application? p.module) p.module
+      (accumulate [found nil _ file (ipairs (let [files []]
+                                              (each [_ glob (ipairs ["/*" "/*/*"])]
+                                                (vim.list_extend files
+                                                                 (vim.fn.glob (.. p.root
+                                                                                  glob
+                                                                                  "/build.gradle{,.kts}")
+                                                                              false
+                                                                              true)))
+                                              files))
+                   &until found]
+        (let [dir (vim.fs.dirname file)]
+          (when (application? dir) dir)))))
+
+;; AGP's record of what it built for a variant (app id, APKs)
+(fn output-metadata [module variant]
+  (accumulate [found nil _ file (ipairs (vim.fn.globpath (.. module
+                                                             :/build/outputs/apk)
+                                                         "**/output-metadata.json"
+                                                         false true))
+               &until found]
+    (let [(ok data) (pcall vim.json.decode (read-file file))]
+      (when (and ok (= data.variantName variant))
+        (set data.dir (vim.fs.dirname file))
+        data))))
 
 ;;; Task runner (overseer) -------------------------------------------------------
 
-;; Kotlin 2.x ("e: file:///path:l:c msg"), Kotlin 1.x ("e: /path: (l, c): msg"),
-;; javac and AAPT errors.
-(local errorformat (table.concat ["%t: file://%f:%l:%c %m"
+;; Kotlin 2.x ("e: file:///path:l:c msg", with a colon after the column in
+;; Gradle script errors), KSP, Kotlin 1.x ("e: /path: (l, c): msg"), javac and
+;; AAPT errors (manifest errors report a line:col-line:col range).
+(local errorformat (table.concat [;; the Clojure build tool, clj-kondo and clojure.test
+                                  "%trror: %f:%l: %m"
+                                  "%f:%l:%c: %t%*[^:]: %m"
+                                  "%tAIL in %m (%f:%l)"
+                                  "%tRROR in %m (%f:%l)"
+                                  "%t: file://%f:%l:%c: %m"
+                                  "%t: file://%f:%l:%c %m"
+                                  "%t: [ksp] %f:%l: %m"
                                   "%t: %f: (%l\\, %c): %m"
+                                  "%\\s%#%tRROR: %f:%l:%c-%*[0-9]:%*[0-9]: %m"
+                                  "%\\s%#%tRROR: %f:%l:%c: %m"
                                   "%f:%l: %trror: %m"
                                   "%f:%l: %tarning: %m"
-                                  "%tRROR: %f:%l: %m"]
+                                  "%tRROR: %f:%l: %m"
+                                  "%E%*[^(](Failed to compile resource file: %f: . Cause: %*[^:]: ParseError at [row\\,col]:[%l\\,%c]"
+                                  "%Z%*[ ]Message: %m"
+                                  ;; failed unit test (file name only)
+                                  "%E    %m at %f:%l"]
                                  ","))
+
+;; AAPT names resources "com.example.app-main-5:/layout/x.xml"; AGP records
+;; which directory each such prefix stands for.
+(fn aapt-source-dirs [root]
+  (let [dirs {}]
+    (each [_ file (ipairs (vim.fn.globpath root
+                                           "**/build/intermediates/*source_set_path_map*/**/file-map.txt"
+                                           false true))]
+      (each [line (io.lines file)]
+        (let [(prefix dir) (line:match "^(%S+) (.+)$")]
+          (when prefix (tset dirs prefix dir)))))
+    dirs))
+
+;; The directory a prefix stands for; its number can differ from the map's when
+;; the build failed before the map was rewritten.
+(fn source-dir [dirs prefix]
+  (or (. dirs prefix)
+      (let [stem (.. "^" (vim.pesc (prefix:gsub "%-%d+$" "")) "%-%d+$")]
+        (accumulate [found nil k dir (pairs dirs) &until found]
+          (when (k:match stem) dir)))))
+
+;; Errors in merged values files point into AGP's merged copy; its blame log maps
+;; merged lines back to source lines (both 0-based).
+(fn merged-source [root output lnum]
+  (var found nil)
+  (var best -1)
+  (each [_ file (ipairs (vim.fn.globpath root
+                                         "**/build/intermediates/merged_res_blame_folder/**/values.json"
+                                         false true))]
+    (let [(ok data) (pcall vim.json.decode
+                           (table.concat (vim.fn.readfile file) "\n"))]
+      (each [_ log (ipairs (or (and ok data.logs) []))]
+        (when (= log.outputFile output)
+          (each [_ m (ipairs log.map)]
+            (when m.source
+              (let [from (vim.split m.from.startLines ",")]
+                (each [i to (ipairs (vim.split m.to.startLines ","))]
+                  (let [to (tonumber to)]
+                    (when (and (<= to (- lnum 1)) (> to best))
+                      (set best to)
+                      (set found
+                           {:filename m.source
+                            :lnum (+ (tonumber (. from i)) (- lnum to))})))))))))))
+  found)
+
+;; Failed tests name only the file.
+(fn find-source [root name]
+  (. (vim.tbl_filter #(not ($:find "/build/" 1 true))
+                     (vim.fs.find name {:path root :type :file :limit math.huge}))
+     1))
+
+;; Resolve AAPT paths and test file names, and drop repeats (Gradle prints
+;; compiler errors twice).
+(fn tidy-quickfix [title root]
+  (let [list (vim.fn.getqflist {:title 1 :items 1 :id 0})]
+    (when (= list.title title)
+      (var dirs nil)
+      (let [seen {}
+            items []]
+        (each [_ item (ipairs list.items)]
+          (let [name (if (> item.bufnr 0) (vim.api.nvim_buf_get_name item.bufnr)
+                         "")
+                (prefix rel) (name:match "([^/]+%-%d+):(/.*)$")]
+            (when prefix
+              (set dirs (or dirs (aapt-source-dirs root)))
+              (let [source (or (merged-source root (.. prefix ":" rel) item.lnum)
+                               (let [dir (source-dir dirs prefix)]
+                                 (and dir {:filename (.. dir rel)})))]
+                (when source
+                  (set item.filename source.filename)
+                  (set item.lnum (or source.lnum item.lnum))
+                  (set item.bufnr nil))))
+            (let [base (or (name:match "([%w_$]+%.[kj][ta][va]?a?)$")
+                           (name:match "([%w_]+%.cljc?)$"))]
+              (when (and base (not (vim.uv.fs_stat name)))
+                (let [source (find-source root base)]
+                  (when source
+                    (set item.filename source)
+                    (set item.bufnr nil)))))
+            (let [key (table.concat [(or item.filename name) item.lnum
+                                     item.col item.text]
+                                    "\0")]
+              (when (not (. seen key))
+                (tset seen key true)
+                (table.insert items item)))))
+        (vim.fn.setqflist [] :r {:id list.id : items})))))
 
 (fn run-task [name cmd cwd ?opts]
   (let [opts (or ?opts {})
@@ -68,7 +256,7 @@
         components [{1 :on_output_quickfix
                      : errorformat
                      :items_only true
-                     :open_on_exit :failure
+                     :open_on_exit (if opts.quiet :never :failure)
                      :set_diagnostics true
                      :tail false}
                     :default]]
@@ -83,56 +271,145 @@
                                    :env opts.env
                                    : components
                                    :strategy {1 :jobstart :use_terminal false}})]
-      (when opts.on-complete
-        (task:subscribe :on_complete
-                        (fn [_task status]
-                          (opts.on-complete status)
-                          nil)))
+      (task:subscribe :on_complete
+                      (fn [_task status]
+                        (tidy-quickfix name cwd)
+                        (when opts.on-complete (opts.on-complete status))
+                        nil))
       (task:start)
       task)))
 
 (fn gradle [args ?opts]
   (let [p (project)]
-    (when p
-      ;; overseer runs tasks in a terminal; plain console keeps the output
-      ;; free of progress escape codes so the errorformat can parse it
-      (run-task (.. "gradle " (table.concat args " "))
-                (vim.list_extend [(gradlew p.root) :--console=plain] args)
-                p.root ?opts))))
+    (if (and p (clojure-app.root p.root))
+        (notify "A Clojure app has no Gradle build" vim.log.levels.WARN)
+        p
+      (let [run (fn [?serial]
+                  ;; plain console keeps the output free of progress escape
+                  ;; codes so the errorformat can parse it
+                  (run-task (.. "gradle " (table.concat args " "))
+                            (vim.list_extend [(gradlew p.root) :--console=plain]
+                                             args)
+                            p.root
+                            (vim.tbl_extend :force (or ?opts {})
+                                            {:env (and ?serial
+                                                       {:ANDROID_SERIAL ?serial})})))]
+        ;; without ANDROID_SERIAL Gradle installs on every connected device
+        (if (accumulate [found false _ arg (ipairs args)]
+              (or found
+                  (not= nil (: (arg:match "[^:]*$") :match "^u?n?install%u"))
+                  (not= nil (arg:find "connected%u"))))
+            (devices-store.with-device p.root run)
+            (run))))))
 
 (fn module-task [task ?opts]
   (let [p (project)]
     (when p
       (gradle [(.. (task-prefix p.root p.module) ":" task)] ?opts))))
 
+(set M.run-task run-task)
+
 (fn android-cli? []
   (or (= (vim.fn.executable :android) 1)
       (notify "Android CLI (`android`) not found; it ships with the SDK cmdline-tools"
               vim.log.levels.ERROR)))
 
-(fn android-cli [args name]
-  (let [p (project)]
-    (when (and p (android-cli?))
-      (run-task name (vim.list_extend [:android :--no-metrics] args) p.module
-                {:open-on-failure true}))))
-
 ;;; Build / run / devices ----------------------------------------------------------
 
 (fn build [opts]
-  (module-task (.. :assemble (capitalize (variant-arg opts)))))
+  (let [p (project)]
+    (when p
+      (module-task (.. :assemble (capitalize (variant-arg p opts)))))))
 
-(fn run-app []
+;; The APK for this device: the universal one, else the one matching its ABI
+(fn apk [metadata serial]
+  (let [abi (and (> (length metadata.elements) 1)
+                 (vim.trim (vim.fn.system [:adb :-s serial :shell :getprop
+                                           :ro.product.cpu.abi])))
+        matching (fn [wanted]
+                   (accumulate [found nil _ e (ipairs metadata.elements)
+                                &until found]
+                     (let [filter (. (or e.filters []) 1)]
+                       (when (= (?. filter :value) wanted) e))))
+        element (or (matching nil) (matching abi))]
+    (and element (.. metadata.dir "/" element.outputFile))))
+
+;; Hand a built variant's APK to the Android CLI: `run` installs and launches,
+;; `install` only installs.
+(fn hand-over [command module variant serial ?done]
+  (let [data (output-metadata module variant)
+        file (and data (apk data serial))]
+    (if file
+        (run-task (.. "android " command)
+                  [:android :--no-metrics command (.. :--device= serial)
+                   (.. :--apks= file)]
+                  module
+                  {:open-on-failure true
+                   :on-complete (fn [status]
+                                  (when ?done
+                                    (?done (= status :SUCCESS) serial
+                                           data.applicationId)))})
+        (do
+          (notify (.. "No APK found for " variant) vim.log.levels.ERROR)
+          (when ?done (?done false))))))
+
+;; Build with Gradle, so that errors land in quickfix, then deploy
+(fn deploy [command opts ?done]
+  (let [p (project)
+        module (and p (android-cli?) (app-module p))]
+    (if module
+        (let [variant (variant-arg {:root p.root : module} opts)
+              task (.. (task-prefix p.root module) ":assemble"
+                       (capitalize variant))
+              build-then (fn [serial]
+                           (gradle [task]
+                                   {:on-complete (fn [status]
+                                                   (if (= status :SUCCESS)
+                                                       ((if (= (type command) :function)
+                                                                   command
+                                                                   (partial hand-over command))
+                                                               module variant serial
+                                                               ?done)
+                                                       ?done
+                                                       (?done false)))}))]
+          (devices-store.with-device p.root build-then
+            #(when ?done (?done false))))
+        (do
+          (when p
+            (notify "No application module found" vim.log.levels.ERROR))
+          (when ?done (?done false))))))
+
+;; :AndroidRun and :AndroidInstall, through Google's deployer (set below)
+(var install-build nil)
+
+(fn run-app [opts]
   ;; Builds, installs (delta install) and launches the default activity
-  (android-cli [:run] "android run"))
+  (deploy (partial install-build :run) opts))
 
-(fn install-app []
-  (android-cli [:install] "android install"))
+(fn install-app [opts]
+  (deploy (partial install-build :install) opts))
 
 (fn devices []
-  (vim.system [:adb :devices :-l] {:text true}
-              (vim.schedule_wrap (fn [res]
-                                   (notify (vim.trim (.. (or res.stdout "")
-                                                         (or res.stderr ""))))))))
+  (let [p (project)
+        current (and p (devices-store.current p.root))
+        lines (icollect [_ d (ipairs (devices-store.connected))]
+                (.. (if (= d.serial current) "* " "  ") d.serial
+                    (if d.model (.. "  " d.model) "")))]
+    (notify (if (= (length lines) 0) "No device or emulator connected"
+                (table.concat lines "\n")))))
+
+(fn choose-device []
+  (let [p (project)]
+    (when p (devices-store.choose p.root))))
+
+(fn set-variant [opts]
+  (let [p (project)]
+    (when p
+      (if (= opts.args "")
+          (notify (.. "Variant: "
+                      (default-variant {:root p.root
+                                        :module (or (app-module p) p.module)})))
+          (devices-store.set p.root :variant opts.args)))))
 
 ;; adb serial (emulator-5554, ...) of the running emulator for an AVD name
 (fn emulator-serial [avd]
@@ -257,7 +534,7 @@
 
 (fn lint [opts]
   (let [p (project)
-        variant (variant-arg opts)]
+        variant (and p (variant-arg p opts))]
     (when p
       (module-task (.. :lint (capitalize variant))
                    {:on-complete (fn [_status]
@@ -278,8 +555,10 @@
                                            (vim.cmd.wincmd :p)))))}))))
 
 (fn unit-tests [opts]
-  (module-task (.. :test (capitalize (variant-arg opts)) :UnitTest)
-               {:open-on-failure true}))
+  (let [p (project)]
+    (when p
+      (module-task (.. :test (capitalize (variant-arg p opts)) :UnitTest)
+                   {:open-on-failure true}))))
 
 ;;; Compose previews (android preview render) --------------------------------------
 
@@ -398,13 +677,28 @@
                                               {: group
                                                :callback (fn []
                                                            (when preview.win
-                                                             (show-viewer)))}))
+                                                             (show-viewer))
+                                                           nil)}))
                (each [lhs f (pairs {:q close-viewer
                                     :<Esc> close-viewer
                                     :n #(cycle 1)
                                     :p #(cycle -1)
                                     :o #(vim.ui.open path)})]
                  (vim.keymap.set :n lhs f {:buffer buf :nowait true})))))))
+
+(set M.progress progress)
+
+;; Show pictures drawn elsewhere in the viewer, keeping the place in the list
+(fn M.show-images [results name]
+  (if (not= name preview.name) (set preview.index 1))
+  (set preview.name name)
+  (set preview.fqn nil)
+  (set preview.results results)
+  (set preview.index (math.min preview.index (length results)))
+  (show-viewer))
+
+(fn M.preview-open? []
+  (if (and preview.win (vim.api.nvim_win_is_valid preview.win)) true false))
 
 (fn preview-dir [module]
   (vim.fs.joinpath (vim.fn.stdpath :cache) :compose-preview
@@ -424,6 +718,10 @@
       (vim.trim (.. (or res.stderr "") "\n" (or res.stdout "")))))
 
 (var pick-preview nil)
+
+;; The CLI doesn't pass compiler errors on, so after a failed render compile the
+;; module: errors go to quickfix, and the last picture stays up
+(var check-compile nil)
 
 (fn render [fqn module name ?fallback]
   (when (android-cli?)
@@ -460,16 +758,31 @@
                                                   (set preview.results results)
                                                   (set preview.index 1)
                                                   (show-viewer))
-                                                (do
+                                                (let [report (fn []
+                                                               (if ?fallback
+                                                                   (pick-preview module
+                                                                                 name)
+                                                                   (notify (.. "Preview render failed:\n"
+                                                                               (cli-error data
+                                                                                          res))
+                                                                           vim.log.levels.ERROR)))]
                                                   (progress (.. "Failed to render "
                                                                 name)
                                                             :failed)
-                                                  (if ?fallback
-                                                      (pick-preview module name)
-                                                      (notify (.. "Preview render failed:\n"
-                                                                  (cli-error data
-                                                                             res))
-                                                              vim.log.levels.ERROR)))))))))))
+                                                  (check-compile module report))))))))))
+
+(set check-compile
+     (fn [module otherwise]
+       (let [p (project)]
+         (when p
+           (gradle [(.. (task-prefix p.root module) ":compile"
+                        (capitalize (default-variant {:root p.root : module}))
+                        :Kotlin)]
+                   {:quiet true
+                    :on-complete (fn [status]
+                                   (if (= status :SUCCESS) (otherwise)
+                                       (notify "Preview: the module doesn't compile (:copen)"
+                                               vim.log.levels.ERROR)))})))))
 
 ;; List the module's previews (optionally those named `?name`) and render one.
 (set pick-preview
@@ -481,8 +794,15 @@
                      (vim.schedule_wrap (fn [res]
                                           (let [data (decode-cli-json (or res.stdout
                                                                           ""))
-                                                all (or (and data data.previews)
-                                                        [])
+                                                seen {}
+                                                all (icollect [_ p (ipairs (or (and data
+                                                                                    data.previews)
+                                                                               []))]
+                                                      (when (not (. seen
+                                                                    p.methodFqn))
+                                                        (tset seen p.methodFqn
+                                                              true)
+                                                        p))
                                                 named (icollect [_ p (ipairs all)]
                                                         (when (and ?name
                                                                    (vim.endswith p.methodFqn
@@ -581,78 +901,311 @@
 (fn preview-refresh-on-save []
   (when (and preview.fqn preview.win (vim.api.nvim_win_is_valid preview.win)
              (= (module-dir) preview.module))
-    (render preview.fqn preview.module preview.name)))
+    (render preview.fqn preview.module preview.name))
+  ;; it is an autocmd callback: returning a value would delete it
+  nil)
 
 (fn preview-release []
   (when (android-cli?)
     (vim.system [:android :--no-metrics :preview :release] {:text true}
                 (vim.schedule_wrap #(notify "Preview renderer released")))))
 
-;;; adc hot reload (optional external tool) ----------------------------------------
+;;; Reload: build, then Apply Changes -------------------------------------------
+;; Google's deployer, the engine of Android Studio's Apply Changes, puts the new
+;; code into the running app and restarts the activity (scripts/ApplyChanges.java).
+;; When it can't (the app isn't running, or was installed some other way) the APK
+;; is installed with it, so the next save applies, and the app restarted.
 
-(fn adc [subcommand]
-  (let [p (project)]
-    (when p
-      (when (vim.uv.fs_stat (.. p.root :/jetstart.config.json))
-        (notify "JetStart project detected; prefer 'jetstart dev' for hot reload"
-                vim.log.levels.WARN))
-      (run-task (.. "adc reload " subcommand) [:adc :reload subcommand] p.root))))
+(local reload-state {:running false :again false :by-hand false :auto false})
 
-(local adc-state {:auto-apply false})
+;; Restart the activity in front, so you land where you were; else launch the app
+;; Start `pkg` afresh, then call `done` with why it crashed, or nil. `am start -W`
+;; comes back once the first frame is drawn, or the app has died.
+(fn restart-app [serial pkg done]
+  (let [adb (fn [...] (vim.fn.system [:adb :-s serial :shell ...]))
+        since (crash.now serial)
+        activity (or (: (adb :dumpsys :activity :activities) :match
+                        (.. "ResumedActivity[^\n]- (" (vim.pesc pkg)
+                            "/[%w_.$]+)"))
+                     ;; (not monkey, which turns auto-rotate back on)
+                     (: (adb :cmd :package :resolve-activity :--brief
+                             :-a :android.intent.action.MAIN
+                             :-c :android.intent.category.LAUNCHER pkg)
+                        :match (.. "(" (vim.pesc pkg) "/[%w_.$]+)")))
+        check #(crash.check serial pkg since 1000 done)]
+    (if activity
+        (vim.system [:adb :-s serial :shell :am :start :-S :-W :-n
+                     (.. "'" activity "'")]
+                    {:text true :timeout 30000}
+                    (vim.schedule_wrap check))
+        (check))))
 
-(fn toggle-auto-apply []
-  (set adc-state.auto-apply (not adc-state.auto-apply))
+;; Restart, and report how it went: `good`, or that the app crashed
+(fn start-and-report [serial pkg good ?done]
+  (restart-app serial pkg
+               (fn [why]
+                 (if why
+                     (do
+                       (progress "The app crashed" :failed :Android)
+                       (notify (.. pkg " crashed: " why) vim.log.levels.ERROR))
+                     (progress good :success :Android))
+                 (when ?done (?done)))))
+
+(local deployer-version :9.5.3)
+
+;; The deployer's jars, resolved once with the Clojure CLI and remembered
+(fn deployer-classpath [done]
+  (let [store (.. (vim.fn.stdpath :cache) :/android-deployer- deployer-version)
+        saved (read-file store)
+        whole? (and saved
+                    (accumulate [ok true _ jar (ipairs (vim.split (vim.trim saved) ":"))]
+                      (and ok (not= nil (vim.uv.fs_stat jar)))))]
+    (if whole? (done (vim.trim saved))
+        (not= (vim.fn.executable :clojure) 1) (done nil)
+        (let [repo "{\"google\" {:url \"https://dl.google.com/android/maven2/\"}}"
+              deps (.. "{com.android.tools.apkdeployer/apkdeployer {:mvn/version \""
+                       deployer-version "\"}}")]
+          (vim.fn.mkdir (vim.fn.stdpath :cache) :p)
+          (progress "Fetching Google's deployer…" :running :Android)
+          (vim.system [:clojure :-Sdeps
+                       (.. "{:paths [] :mvn/repos " repo " :deps " deps "}") :-Spath]
+                      {:cwd (vim.fn.stdpath :cache) :text true}
+                      (vim.schedule_wrap (fn [res]
+                                           (let [classpath (vim.trim (or res.stdout ""))
+                                                 ok (and (= res.code 0)
+                                                         (not= classpath ""))]
+                                             (when ok
+                                               (vim.fn.writefile [classpath] store))
+                                             (progress "Google's deployer"
+                                                       (if ok :success :failed)
+                                                       :Android)
+                                             (done (and ok classpath))))))))))
+
+;; The install only an uninstall would get through, which is yours to decide
+(fn needs-uninstall [out]
+  (let [why (out:match "NEEDS_UNINSTALL ([^\n]*)")]
+    (when why
+      (.. why " Only uninstalling the app, which deletes its data, gets past this; "
+          "not done."))))
+
+;; `command` is the deployer's install or fullswap; `done` gets nil or why not
+(fn run-deployer [classpath command serial pkg file done]
+  (let [work (.. (vim.fn.stdpath :state) :/android-deploy)]
+    (vim.fn.mkdir work :p)
+    ((. (require :custom.java-script) :arguments)
+     (.. (vim.fn.stdpath :config) :/scripts/ApplyChanges.java) classpath
+     (fn [launch]
+       (let [args [:java (.. :-Djava.io.tmpdir= work)]]
+         (vim.list_extend args launch)
+         (vim.list_extend args [command (.. :--device= serial) pkg file])
+         (vim.system args {:text true :timeout 120000}
+                     (vim.schedule_wrap (fn [res]
+                                          (let [out (.. (or res.stdout "")
+                                                        (or res.stderr ""))]
+                                            (done (when (not= res.code 0)
+                                                    (or (needs-uninstall out)
+                                                        (out:match "REASON ([^\n]+)")
+                                                        (out:match "IllegalStateException: ([^\n]+)")
+                                                        (out:match "Error: ([^\n]+)")
+                                                        (.. "exit code "
+                                                            res.code)))))))))))))
+
+;; The deployer can only apply changes to an install it made: after any other it
+;; has to reinstall on the first save. So install with it, where it can be had.
+(set install-build
+     (fn [command module variant serial ?done]
+       (let [data (output-metadata module variant)
+             file (and data (apk data serial))
+             pkg (?. data :applicationId)
+             otherwise #(hand-over command module variant serial ?done)]
+         (if (not file) (otherwise)
+             (deployer-classpath (fn [classpath]
+                                   (if (not classpath) (otherwise)
+                                       (do
+                                         (progress "Installing…" :running :Android)
+                                         (resources.names module file
+                                                          (fn [names]
+                                         (run-deployer classpath :install serial pkg file
+                                                       (fn [why]
+                                                         (when (not why)
+                                                           (resources.save serial pkg names))
+                                                         (if why
+                                                             (do
+                                                               (progress "Install failed" :failed :Android)
+                                                               (notify (.. "Couldn't install: " why)
+                                                                       vim.log.levels.ERROR))
+                                                             (= command :run)
+                                                             (start-and-report serial pkg
+                                                                               "Installed and started"
+                                                                               #(when ?done
+                                                                                  (?done true serial pkg)))
+                                                             (progress "Installed" :success :Android))
+                                                         (when (and ?done (or why (not= command :run)))
+                                                           (?done (not why) serial pkg))))))))))))))
+
+;; The deployer's reason, in words where its own are only a code. Its agent can
+;; take the app down with it, and then there is no answer to wait for.
+(fn explain [why serial pkg]
+  (if (and (why:find :MISSING_AGENT_RESPONSES)
+           (= (vim.trim (vim.fn.system [:adb :-s serial :shell :pidof :-s pkg]))
+              ""))
+      "the app died while Google's deploy agent was applying the change"
+      why))
+
+;; Apply `file`, which holds the resources `names`, or do the full run
+(fn apply-build [on-save module variant serial pkg file classpath names done]
+  (let [report (fn [message status]
+                 (progress message status :Android))
+        ;; installed by the deployer, so that the next change applies
+        reinstall (fn []
+                    (run-deployer classpath :install serial pkg file
+                                  (fn [failed]
+                                    (if failed
+                                        (do
+                                          (report "Full run failed" :failed)
+                                          (notify (.. "Couldn't install: " failed)
+                                                  vim.log.levels.ERROR)
+                                          (done false))
+                                        (do
+                                          (resources.save serial pkg names)
+                                          (start-and-report serial pkg
+                                                            "Reinstalled and restarted"
+                                                            #(done true)))))))
+        fallback (fn [why]
+                   (fallback.decide why on-save reinstall
+                                    (fn []
+                                      (report "Not applied" :failed)
+                                      (done false))))
+        resource (resources.changed serial pkg names)]
+    (if resource
+        ;; said before the deployer is let near the app
+        (fallback (.. "a resource was added or removed: " resource))
+        (let [since (crash.now serial)]
+          (report "Applying changes…" :running)
+          (run-deployer classpath :fullswap serial pkg file
+                        (fn [why]
+                          (if why
+                              (fallback (explain why serial pkg))
+                              (do
+                                (resources.save serial pkg names)
+                                (report "Applied changes" :success)
+                                ;; said at once; a crash on the new code, when
+                                ;; it shows
+                                (crash.check serial pkg since 2500
+                                             (fn [crashed]
+                                               (when crashed
+                                                 (report "The app crashed" :failed)
+                                                 (notify (.. pkg " crashed: " crashed)
+                                                         vim.log.levels.ERROR))))
+                                (done true)))))))))
+
+;; (on-save: whether a save asked for this)
+(fn apply-changes [on-save module variant serial done]
+  (let [data (output-metadata module variant)
+        file (and data (apk data serial))
+        pkg (?. data :applicationId)
+        ;; without the deployer: a plain install, then restart
+        plain (fn []
+                (hand-over :install module variant serial
+                           (fn [ok]
+                             (if ok
+                                 (start-and-report serial pkg "Reinstalled and restarted"
+                                                   #(done true))
+                                 (done false)))))]
+    (if (not file)
+        ;; hand-over says there's no APK
+        (plain)
+        (deployer-classpath
+          (fn [classpath]
+            (if (not classpath)
+                (fallback.decide "Google's deployer isn't available" on-save plain
+                                 (fn []
+                                   (progress "Not applied" :failed :Android)
+                                   (done false)))
+                (resources.names module file
+                                 (fn [names]
+                                   (apply-build on-save module variant serial pkg
+                                                file classpath names done)))))))))
+
+;; One reload at a time: saves during it, its full run included, make one more
+(var reload nil)
+(set reload
+     (fn [?opts]
+       (let [on-save (= (?. ?opts :on-save) true)]
+         (if reload-state.running
+             (do
+               (set reload-state.again true)
+               (when (not on-save) (set reload-state.by-hand true)))
+             (do
+               (set reload-state.running true)
+               (deploy (partial apply-changes on-save) nil
+                       (fn []
+                         (set reload-state.running false)
+                         (when reload-state.again
+                           (let [by-hand reload-state.by-hand]
+                             (set reload-state.again false)
+                             (set reload-state.by-hand false)
+                             (reload {:on-save (not by-hand)}))))))))))
+
+(fn toggle-auto-reload []
+  (set reload-state.auto (not reload-state.auto))
   (let [group (vim.api.nvim_create_augroup :AndroidReload {:clear true})]
-    (when adc-state.auto-apply
+    (when reload-state.auto
       (vim.api.nvim_create_autocmd :BufWritePost
                                    {: group
-                                    :pattern [:*.kt :*.kts :*.xml]
-                                    :callback #(when (gradle-root)
-                                                 (adc :apply))})))
-  (notify (.. "Android auto-apply on save "
-              (if adc-state.auto-apply :enabled :disabled))))
+                                    :pattern [:*.kt :*.java :*.xml]
+                                    :callback (fn []
+                                                ;; returning a value would delete this autocmd
+                                                (when (gradle-root)
+                                                  (reload {:on-save true}))
+                                                nil)})))
+  (notify (.. "Android reload on save "
+              (if reload-state.auto :enabled :disabled))))
 
 ;;; Logcat -------------------------------------------------------------------------
 
-(fn read-file [path]
-  (let [f (io.open path :r)]
-    (when f
-      (let [text (f:read :*a)]
-        (f:close)
-        text))))
-
-;; applicationId of the current module, else of the first app module
+;; The installed package of the app module's variant: as AGP built it, else read
+;; from the build script (with the debug suffix)
 (fn application-id [p]
-  (let [from (fn [dir]
-               (accumulate [id nil _ name (ipairs [:build.gradle.kts :build.gradle])
-                            &until id]
-                 (let [text (read-file (.. dir "/" name))]
-                   (and text
-                        (or (text:match "applicationId%s*=?%s*[\"']([%w%._]+)[\"']")
-                            (text:match "namespace%s*=?%s*[\"']([%w%._]+)[\"']"))))))]
-    (or (and (let [t (read-file (.. p.module :/build.gradle.kts))]
-               (and t (t:find "com.android.application" 1 true)))
-             (from p.module))
-        (accumulate [id nil _ file (ipairs (vim.fn.glob (.. p.root
-                                                            "/*/build.gradle{,.kts}")
-                                                        false true))
-                     &until id]
-          (let [text (read-file file)]
-            (and text (text:find "applicationId" 1 true)
-                 (from (vim.fs.dirname file)))))
-        (from p.module))))
+  (let [module (and (not (clojure-app.root p.root)) (app-module p))]
+    (if (clojure-app.root p.root)
+        (clojure-app.application-id p.root)
+        module
+      (let [variant (default-variant {:root p.root : module})
+            built (output-metadata module variant)
+            text (build-script module)
+            id (or (text:match "applicationId%s*=?%s*[\"']([%w%._]+)[\"']")
+                   (text:match "namespace%s*=?%s*[\"']([%w%._]+)[\"']"))
+            suffix (and (: (variant:lower) :find "debug$")
+                        (let [block (or (text:match "named%(%s*[\"']debug[\"']%s*%)%s*(%b{})")
+                                        (text:match "debug%s*(%b{})"))]
+                          (and block
+                               (block:match "applicationIdSuffix%s*=?%s*[\"']([%w%._]+)[\"']"))))]
+        (or (?. built :applicationId) (and id (.. id (or suffix ""))))))))
 
 ;; Jump from "at com.x.Foo.bar(Foo.kt:42)" (or "Foo.kt:42") to the source
 (fn logcat-jump [root]
   (let [line (vim.api.nvim_get_current_line)
-        (file lnum) (line:match "([%w_$]+%.[kj][ta][va]?a?):(%d+)")]
+        (file lnum) (line:match "([%w_$]+%.[kj][ta][va]?a?):(%d+)")
+        ;; "at app.ui.home$f.invoke(home.clj:3)": the class names the namespace
+        (clj clj-lnum) (line:match "([%w_]+%.cljc?):(%d+)")
+        file (or file clj)
+        lnum (or lnum clj-lnum)
+        ns-path (and clj
+                     (let [class (line:match "([%w_.]+)%$")]
+                       (and class (.. (class:gsub "%." "/")
+                                      (clj:match "%.cljc?$")))))]
     (if (not file)
         (notify "No Foo.kt:NN location on this line" vim.log.levels.WARN)
-        (let [matches (vim.tbl_filter #(not ($:find "/build/" 1 true))
-                                      (vim.fs.find file
-                                                   {:path root
-                                                    :type :file
-                                                    :limit math.huge}))
+        (let [found (vim.tbl_filter #(not ($:find "/build/" 1 true))
+                                    (vim.fs.find file
+                                                 {:path root
+                                                  :type :file
+                                                  :limit math.huge}))
+              exact (if ns-path
+                        (vim.tbl_filter #(vim.endswith $ ns-path) found)
+                        [])
+              matches (if (> (length exact) 0) exact found)
               open (fn [path]
                      (vim.cmd.wincmd :p)
                      (vim.cmd.edit (vim.fn.fnameescape path))
@@ -664,21 +1217,20 @@
               (vim.ui.select matches {:prompt (.. file ":")}
                              (fn [choice] (when choice (open choice)))))))))
 
-(fn logcat [opts]
-  (let [p (project)]
-    (when p
+(fn logcat-on [p opts serial]
       (let [pkg (if (and opts (not= opts.args "")) opts.args
                     (application-id p))]
         (if (not pkg)
             (notify "Couldn't find the applicationId; use :AndroidLogcat <package>"
                     vim.log.levels.ERROR)
             (let [cmd (if (= (vim.fn.executable :pidcat) 1)
-                          [:pidcat pkg] ; follows the app across restarts
+                          [:pidcat :-s serial pkg] ; follows the app across restarts
                           [:sh
                            :-c
-                           "pid=$(adb shell pidof -s \"$1\" | tr -d '\\r'); if [ -z \"$pid\" ]; then echo \"$1 is not running\"; exit 1; fi; exec adb logcat -v color --pid=\"$pid\""
+                           "pid=$(adb -s \"$2\" shell pidof -s \"$1\" | tr -d '\\r'); if [ -z \"$pid\" ]; then echo \"$1 is not running\"; exit 1; fi; exec adb -s \"$2\" logcat -v color --pid=\"$pid\""
                            :sh
-                           pkg])]
+                           pkg
+                           serial])]
               (vim.cmd "botright 15split")
               (vim.cmd.enew)
               (vim.fn.jobstart cmd {:term true :cwd p.root})
@@ -687,7 +1239,12 @@
                 (vim.keymap.set :n lhs #(logcat-jump p.root)
                                 {:buffer true
                                  :desc "Jump to the source of a stack frame"}))
-              (vim.cmd.normal :G)))))))
+              (vim.cmd.normal :G)))))
+
+(fn logcat [opts]
+  (let [p (project)]
+    (when p
+      (devices-store.with-device p.root #(logcat-on p opts $)))))
 
 ;;; Android docs (official Knowledge Base via `android docs`) ---------------------
 
@@ -776,13 +1333,75 @@
                      :--refresh-dependencies
                      :--stacktrace])
 
+(fn M.application-id []
+  (let [p (project)]
+    (and p (application-id p))))
+
+;; Call `f` with the serial of the current project's device
+(fn M.with-device [f]
+  (let [p (project)]
+    (when p (devices-store.with-device p.root f))))
+
 (fn M.setup []
-  (let [command vim.api.nvim_create_user_command
+  ;; The same commands and keys for Gradle and Clojure apps
+  (let [either (fn [gradle-fn clojure-name]
+                 (fn [opts]
+                   (let [root (clojure-root)]
+                     (if root
+                         ((. clojure-app clojure-name) root opts)
+                         (gradle-fn opts)))))
+        build (either build :build)
+        run-app (either run-app :run)
+        install-app (either install-app :install)
+        lint (either lint :lint)
+        unit-tests (either unit-tests :unit-tests)
+        preview-current (either preview-current :preview-current)
+        preview-list (either preview-list :preview-list)
+        reload (either reload :reload-current)
+        reload-fresh (either #(notify "Fresh reload is for Clojure Android apps"
+                                     vim.log.levels.WARN)
+                             :reload-fresh)
+        toggle-reload (either toggle-auto-reload :toggle-reload)
+        command vim.api.nvim_create_user_command
         map (fn [lhs rhs desc] (vim.keymap.set :n lhs rhs {: desc}))
         completer (fn [words]
                     (fn [lead]
                       (vim.tbl_filter #(vim.startswith $ lead) words)))
-        variant-complete (completer [:debug :release])]
+        variant-complete (fn [lead]
+                           (let [p {:module (module-dir)}
+                                 names [:debug :release]]
+                             (when p.module
+                               (each [_ f (ipairs (flavors p.module))]
+                                 (vim.list_extend names
+                                                  [(.. f :Debug)
+                                                   (.. f :Release)])))
+                             (vim.tbl_filter #(vim.startswith $ lead) names)))]
+    (fallback.command)
+    (command :AndroidRepl (fn []
+                            (let [root (clojure-root)]
+                              (if root (clojure-app.repl root)
+                                  (notify "The REPL is for Clojure apps" vim.log.levels.WARN))))
+             {:desc "Connect Conjure to the running app"})
+    (let [group (vim.api.nvim_create_augroup :AndroidClojure {})]
+      (vim.api.nvim_create_autocmd [:BufReadPost :BufNewFile]
+                                   {: group
+                                    :pattern [:*.clj :*.cljc]
+                                    :callback #(clojure-app.opened $.buf)})
+      (vim.api.nvim_create_autocmd :BufWritePost
+                                   {: group
+                                    :pattern [:*.clj :*.cljc]
+                                    :callback #(clojure-app.saved $.buf)})
+      ;; what only a full run brings into a Clojure app
+      (vim.api.nvim_create_autocmd :BufWritePost
+                                   {: group
+                                    :pattern [:*.xml :*.java]
+                                    :callback #(clojure-app.saved $.buf)})
+      (vim.api.nvim_create_autocmd :BufReadPost
+                                   {: group
+                                    :pattern [:*.xml :*.java]
+                                    :callback #(when (clojure-app.root (vim.api.nvim_buf_get_name $.buf))
+                                                 (clojure-app.opened $.buf)
+                                                 nil)}))
     ;; New Kotlin files get their package line from the source-set path
     (let [group (vim.api.nvim_create_augroup :KotlinPackageInsert {})]
       (vim.api.nvim_create_autocmd :BufNewFile
@@ -790,7 +1409,8 @@
                                     :pattern :*.kt
                                     :callback (fn [args]
                                                 (pcall kotlin-tools.maybe-insert-package
-                                                       args.buf))})
+                                                       args.buf)
+                                                nil)})
       (vim.api.nvim_create_autocmd :BufWritePost
                                    {: group
                                     :pattern :*.kt
@@ -803,8 +1423,18 @@
              {:nargs "?"
               :complete variant-complete
               :desc "Assemble the current module (default: debug)"})
-    (command :AndroidRun run-app {:desc "Build, install and launch (android run)"})
-    (command :AndroidInstall install-app {:desc "Build and install (android install)"})
+    (command :AndroidRun run-app
+             {:nargs "?"
+              :complete variant-complete
+              :desc "Build, install and launch on the project's device"})
+    (command :AndroidInstall install-app
+             {:nargs "?" :complete variant-complete :desc "Build and install"})
+    (command :AndroidVariant set-variant
+             {:nargs "?"
+              :complete variant-complete
+              :desc "Show or set the project's build variant"})
+    (command :AndroidDevice choose-device
+             {:desc "Choose the project's device"})
     (command :AndroidLint lint
              {:nargs "?"
               :complete variant-complete
@@ -828,14 +1458,14 @@
     (command :AndroidLogcat logcat
              {:nargs "?"
               :desc "App logcat (pidcat/adb); gf/<CR> jumps to stack frames"})
-    (map :<leader>Ag logcat "Android: logcat")
+    (map :<leader>Ag #(logcat) "Android: logcat")
     (command :AndroidDocs docs
              {:nargs "*" :desc "Search the official Android docs (Knowledge Base)"})
     (map :<leader>Ad docs "Android: search docs")
-    (map :<leader>Ab build "Android: build module")
-    (map :<leader>Ar run-app "Android: run app")
-    (map :<leader>Al lint "Android: lint")
-    (map :<leader>At unit-tests "Android: unit tests")
+    (map :<leader>Ab #(build) "Android: build module")
+    (map :<leader>Ar #(run-app) "Android: run app")
+    (map :<leader>Al #(lint) "Android: lint")
+    (map :<leader>At #(unit-tests) "Android: unit tests")
     (map :<leader>cpp preview-current "Compose: render preview at cursor")
     (map :<leader>cpl preview-list "Compose: pick preview")
     (map :<leader>cpn #(cycle 1) "Compose: next preview image")
@@ -845,17 +1475,14 @@
             (when r (vim.ui.open r.imagePath)))
          "Compose: open preview image externally")
     (map :<leader>cpq close-viewer "Compose: close preview")
-    (when (= (vim.fn.executable :adc) 1)
-      (command :AndroidReloadInit #(adc :init) {:desc "adc reload init"})
-      (command :AndroidReloadApply #(adc :apply) {:desc "adc reload apply"})
-      (command :AndroidReloadStatus #(adc :status) {:desc "adc reload status"})
-      (command :AndroidReloadClear #(adc :clear) {:desc "adc reload clear"})
-      (command :AndroidReloadToggleAuto toggle-auto-apply
-               {:desc "Toggle adc apply on save"})
-      (map :<leader>alr #(adc :init) "adc: init reload")
-      (map :<leader>ala #(adc :apply) "adc: apply changes")
-      (map :<leader>als #(adc :status) "adc: status")
-      (map :<leader>alc #(adc :clear) "adc: clear session")
-      (map :<leader>alt toggle-auto-apply "adc: toggle apply on save"))))
+    (command :AndroidReloadApply reload
+             {:desc "Build and apply changes to the running app"})
+    (command :AndroidReloadFresh reload-fresh
+             {:desc "Rebuild and restart the Clojure Android app"})
+    (command :AndroidReloadToggleAuto toggle-reload
+             {:desc "Toggle reload on save"})
+    (map :<leader>ala reload "Android: reload app")
+    (map :<leader>alf reload-fresh "Android: fresh reload")
+    (map :<leader>alt toggle-reload "Android: toggle reload on save")))
 
 M

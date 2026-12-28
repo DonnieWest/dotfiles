@@ -48,7 +48,10 @@
                           :android_xml (require :custom.android-xml)
                           ;; clj-kondo linting, cljfmt formatting, refactorings,
                           ;; and hook/stub configs from deps (e.g. kt-import).
-                          :clojure_lsp {}
+                          ;; Clojure Android apps (android.edn) keep their
+                          ;; libraries out of deps.edn: the build tool lists them.
+                          :clojure_lsp {:before_init (. (require :custom.android-clojure)
+                                                        :lsp-settings)}
                           ;; JetBrains' IntelliJ-based server (`intellij-server` on
                           ;; PATH; installed from github.com/Kotlin/kotlin-lsp
                           ;; releases). Same engine as Android Studio for Kotlin
@@ -222,7 +225,9 @@
                                                                                                                            {})
                                                                                        :callback #(vim.lsp.buf.format {: bufnr
                                                                                                                        :id client.id
-                                                                                                                       :timeout_ms 3000})})))})
+                                                                                                                       :timeout_ms 3000})}))
+                                                       ;; a truthy return would delete this autocmd
+                                                       nil)})
              ;; blink.cmp's plugin/ file already merges its capabilities into
              ;; vim.lsp.config('*'), so no per-server capabilities are needed.
              (each [server config (pairs servers)]

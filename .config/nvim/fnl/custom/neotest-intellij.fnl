@@ -5,7 +5,7 @@
 ;;   instrumented tests: the instrumentation runner `class` argument).
 ;; - Results: Gradle's JUnit XML reports.
 ;; - Debugging (`strategy = "dap"`, unit tests): Gradle `--debug-jvm` + the
-;;   IntelliJ JVM debugger attach (adapter `intellij_jvm`, see plugins/dap.fnl).
+;;   JDWP attach (adapter `jdwp`, see plugins/dap.fnl).
 
 (local nio (require :nio))
 (local Tree (. (require :neotest.types) :Tree))
@@ -32,11 +32,17 @@
                &until found]
     (when (and c.root_dir (vim.startswith path c.root_dir)) c)))
 
+;; A server that is up for another project will never know this file.
+(fn foreign-file? [path]
+  (let [clients (vim.lsp.get_clients {:name :kotlin_lsp})]
+    (and (> (length clients) 0) (= (find-client path) nil))))
+
 (fn lsp-discover [path]
   ;; Waits (asynchronously) for the server to start and finish importing.
   (var result nil)
   (var tries 0)
-  (while (and (= result nil) (< tries 90))
+  (while (and (= result nil) (< tries 90)
+              (not (do (nio.scheduler) (foreign-file? path))))
     (set tries (+ tries 1))
     (nio.scheduler)
     (let [client (find-client path)]
@@ -200,6 +206,13 @@
                 (table.insert cmd (pick-values 1 (id:gsub "#" ".")))))
           (table.insert cmd :--rerun)
           (when debug? (table.insert cmd :--debug-jvm))
+          ;; instrumented tests would otherwise run on every connected device
+          (var env nil)
+          (when android?
+            (nio.scheduler)
+            (let [serial ((. (require :custom.android-device) :current) root)]
+              (assert serial "Choose a device first (:AndroidDevice)")
+              (set env {:ANDROID_SERIAL serial})))
           (let [context {: module
                          : task
                          :results (results-dir module task)
@@ -213,12 +226,14 @@
                     {:command cmd
                      :cwd root
                      : context
-                     :strategy {:type :intellij_jvm
+                     :strategy {:type :jdwp
                                 :request :attach
                                 :name "Debug test"
-                                :host "127.0.0.1"
-                                :port 5005}}))
-                {:command cmd :cwd root : context})))))))
+                                :projectRoot root
+                                :hostName "127.0.0.1"
+                                :port 5005
+                                :timeout 30000}}))
+                {:command cmd :cwd root : context : env})))))))
 
 ;;; Results -----------------------------------------------------------------------
 

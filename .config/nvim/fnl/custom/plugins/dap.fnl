@@ -91,84 +91,74 @@
                   dap.configurations.javascript)
              (set dap.configurations.javascriptreact
                   dap.configurations.javascript)
-             ;; Java/Kotlin/Android debugging via the IntelliJ JVM debugger that
-             ;; ships inside kotlin_lsp (intellij-server): the LSP command
-             ;; `start_debug_server` opens a DAP socket (adapter id intellij_jvm).
-             (let [gradle-root (fn []
-                                 (nearest-root [:settings.gradle
-                                                :settings.gradle.kts
-                                                :pom.xml
-                                                :.git]))
+             ;; Java, Kotlin, Clojure and Android debugging over JDWP with the
+             ;; adapter in scripts/JdwpDap.java: it finds classes by source file,
+             ;; so needs no project model. (The debugger inside intellij-server
+             ;; refuses to run outside its VS Code extension.)
+             (let [project-root (fn []
+                                  (nearest-root [:android.edn
+                                                 :settings.gradle
+                                                 :settings.gradle.kts
+                                                 :pom.xml
+                                                 :.git]))
                    ask-port (fn []
                               (let [port (vim.fn.input "Port: " :5005)]
                                 (or (tonumber port) 5005)))
-                   guess-app-id (fn []
-                                  (let [root (gradle-root)
-                                        files (vim.fn.glob (.. root
-                                                               "/*/build.gradle{,.kts}")
-                                                           false true)]
-                                    (var found nil)
-                                    (each [_ file (ipairs files) &until found]
-                                      (each [_ line (ipairs (vim.fn.readfile file))
-                                             &until found]
-                                        (set found
-                                             (line:match "applicationId%s*=?%s*[\"']([%w%._]+)[\"']"))))
-                                    (or found "")))
                    adb (fn [args]
                          (let [out (vim.fn.system (vim.list_extend [:adb] args))]
                            (when (not= vim.v.shell_error 0)
                              (error (.. "adb " (table.concat args " ")
                                         " failed: " out)))
                            (vim.trim out)))
+                   forward-app (fn [android serial]
+                                 (let [app-id (vim.fn.input "Application id: "
+                                                            (or (android.application-id)
+                                                                ""))
+                                       pid (adb [:-s serial :shell :pidof :-s app-id])]
+                                   (assert (not= pid "")
+                                           (.. app-id
+                                               " is not running (is it a debuggable build?)"))
+                                   ;; tcp:0 lets adb pick a free port
+                                   (tonumber (adb [:-s serial :forward :tcp:0
+                                                   (.. "jdwp:" pid)]))))
+                   ;; nvim-dap resumes this coroutine and waits for the port
                    android-port (fn []
                                   (assert (= (vim.fn.executable :adb) 1)
                                           "adb not found; install the Android SDK platform-tools")
-                                  (let [app-id (vim.fn.input "Application id: "
-                                                             (guess-app-id))
-                                        pid (adb [:shell :pidof :-s app-id])
-                                        port 5005]
-                                    (assert (not= pid "")
-                                            (.. app-id
-                                                " is not running (is it a debuggable build?)"))
-                                    (adb [:forward
-                                          (.. "tcp:" port)
-                                          (.. "jdwp:" pid)])
-                                    port))]
-               (set dap.adapters.intellij_jvm
-                    (fn [callback _config]
-                      (let [client (or (. (vim.lsp.get_clients {:bufnr 0
-                                                                :name :kotlin_lsp})
-                                          1)
-                                       (. (vim.lsp.get_clients {:name :kotlin_lsp})
-                                          1))]
-                        (if (not client)
-                            (vim.notify "kotlin_lsp is not running: open a Kotlin/Java file of the project first"
-                                        vim.log.levels.ERROR {:title :DAP})
-                            (client:request :workspace/executeCommand
-                                            {:command :start_debug_server
-                                             :arguments []}
-                                            (fn [err port]
-                                              (if (or err (not port))
-                                                  (vim.notify (.. "start_debug_server failed: "
-                                                                  (vim.inspect err))
-                                                              vim.log.levels.ERROR
-                                                              {:title :DAP})
-                                                  (callback {:type :server
-                                                             :host "127.0.0.1"
-                                                             : port
-                                                             :id :intellij_jvm}))))))))
+                                  (coroutine.create (fn [dap-run]
+                                                      (let [android (require :custom.android)]
+                                                        (android.with-device (fn [serial]
+                                                                               (vim.schedule #(coroutine.resume dap-run
+                                                                                                                (forward-app android
+                                                                                                                             serial)))))))))]
+               (set dap.adapters.jdwp
+                    (fn [adapter]
+                      ((. (require :custom.java-script) :arguments)
+                       (.. (vim.fn.stdpath :config) :/scripts/JdwpDap.java) nil
+                       #(adapter {:type :executable
+                                  :command :java
+                                  :args $
+                                  :options {:initialize_timeout_sec 30}}))))
+               ;; dap-view errors out, stalling the handshake, on an adapter
+               ;; that offers no exception filters
+               (tset (. (require :dap-view.state) :exceptions_options) :jdwp [])
                (set dap.configurations.java
-                    [{:type :intellij_jvm
+                    [{:type :jdwp
                       :request :attach
                       :name "Attach to JVM (port)"
-                      :host "127.0.0.1"
-                      :port ask-port}
-                     {:type :intellij_jvm
+                      :projectRoot project-root
+                      :hostName "127.0.0.1"
+                      :port ask-port
+                      :timeout 30000}
+                     {:type :jdwp
                       :request :attach
                       :name "Attach to Android app (adb jdwp)"
-                      :host "127.0.0.1"
-                      :port android-port}])
-               (set dap.configurations.kotlin dap.configurations.java))
+                      :projectRoot project-root
+                      :hostName "127.0.0.1"
+                      :port android-port
+                      :timeout 30000}])
+               (set dap.configurations.kotlin dap.configurations.java)
+               (set dap.configurations.clojure dap.configurations.java))
              ;; Keybindings
              ;; F-keys for debugging
              (vim.keymap.set :n :<F5> dap.continue {:desc "DAP: Continue"})

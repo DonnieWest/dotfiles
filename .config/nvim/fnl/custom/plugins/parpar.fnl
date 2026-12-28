@@ -8,7 +8,10 @@
  :dependencies [{1 :gpanders/nvim-parinfer
                  :init (fn []
                          (set vim.g.parinfer_enabled true)
-                         (set vim.g.parinfer_mode :smart))}
+                         (set vim.g.parinfer_mode :smart))
+                 ;; keeps cljfmt's indentation (custom/parinfer-cljfmt.fnl)
+                 :config (fn []
+                           ((. (require :custom.parinfer-cljfmt) :setup)))}
                 :julienvincent/nvim-paredit]
  ;; paredit's own indentor stays off: parpar re-runs parinfer in paren mode
  ;; after each edit, and cljfmt (clojure-lsp) formats on save.

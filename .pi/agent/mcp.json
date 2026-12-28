@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "chrome-devtools-mcp",
+      "args": []
+    },
+    "figma": {
+      "url": "http://127.0.0.1:3845/mcp"
+    },
+    "firefox": {
+      "command": "firefox-mcp",
+      "args": [
+        "--tool-preset",
+        "developer",
+        "--firefox-path",
+        "/Applications/Firefox Developer Edition.app/Contents/MacOS/firefox",
+        "--profile-path",
+        "/Users/DLWest/.pi/agent/firefox-mcp-profile",
+        "--start-url",
+        "https://banno-jha.atlassian.net/"
+      ],
+      "description": "Inspect and debug the Jira UI in an isolated Firefox Developer Edition profile via WebDriver BiDi"
+    }
+  }
+}

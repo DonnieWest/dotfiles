@@ -8,7 +8,7 @@ const notices: Record<Keyword, string> = {
 	orchestrate:
 		"For this turn, use the subagent tool for substantial independent work. Keep one writer per worktree, parallelize research and review, verify each phase, and keep the parent session as final decision-maker.",
 	workflowz:
-		"For this turn, express substantial delegation as one deterministic subagent workflowScript with stable run keys, explicit dependencies, distinct review lanes, and a synthesized result.",
+		"For this turn, express substantial delegation as one deterministic subagent_workflow script with stable run keys, explicit dependencies, distinct review lanes, and a synthesized result.",
 };
 
 function proseOnly(text: string): string {

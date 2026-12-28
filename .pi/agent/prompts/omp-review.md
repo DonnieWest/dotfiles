@@ -4,7 +4,7 @@ argument-hint: "[target]"
 ---
 Run an adversarial review of ${ARGUMENTS:-the current uncommitted changes}.
 
-Use `subagent` with one asynchronous `workflowScript` and fresh context to launch three read-only `reviewer` agents in parallel:
+Use one `subagent_workflow` script with fresh context to launch three read-only `reviewer` agents in parallel:
 
 1. **Correctness** — regressions, edge cases, error handling, data flow, API compatibility.
 2. **Validation** — test coverage, missing assertions, unverified behavior, build/type/lint implications.

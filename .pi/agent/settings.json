@@ -1,6 +1,6 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
-  "lastChangelogVersion": "1.11.0",
+  "lastChangelogVersion": "1.12.0",
   "theme": "opencode-dark",
   "quietStartup": true,
   "defaultProvider": "github-copilot",
@@ -60,10 +60,10 @@
     "npm:pi-goal@0.1.7"
   ],
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-web-access@0.49.0\",\"scope\":\"user\"}": "0.37.0",
-    "{\"source\":\"npm:pi-lens@4.8.0\",\"scope\":\"user\"}": "4.4.0",
-    "{\"source\":\"npm:pi-subagents@0.91.0\",\"scope\":\"user\"}": "0.76.1",
-    "{\"source\":\"npm:pi-leader-key@1.4.0\",\"scope\":\"user\"}": "1.3.0",
+    "{\"source\":\"npm:pi-web-access@0.49.0\",\"scope\":\"user\"}": "0.49.0",
+    "{\"source\":\"npm:pi-lens@4.8.0\",\"scope\":\"user\"}": "4.8.0",
+    "{\"source\":\"npm:pi-subagents@0.91.0\",\"scope\":\"user\"}": "0.91.0",
+    "{\"source\":\"npm:pi-leader-key@1.4.0\",\"scope\":\"user\"}": "1.4.0",
     "{\"source\":\"npm:pi-cursor-sdk@0.5.71\",\"scope\":\"user\"}": "0.5.71",
     "{\"source\":\"npm:pi-cache-optimizer@2.10.14\",\"scope\":\"user\"}": "2.10.14"
   }

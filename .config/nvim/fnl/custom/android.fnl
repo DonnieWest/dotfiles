@@ -711,10 +711,21 @@
       (let [(ok data) (pcall vim.json.decode (stdout:sub start))]
         (when ok data)))))
 
+(fn preview-issues [data severity]
+  (let [messages []]
+    (fn add [text]
+      (when (and (= (type text) :string) (not= text ""))
+        (table.insert messages text)))
+    (when (= severity :ERROR) (add (and data data.globalError)))
+    (each [_ result (ipairs (or (and data data.results) []))]
+      (when (= severity :ERROR) (add result.error))
+      (when (= (type result.issues) :table)
+        (each [_ issue (ipairs result.issues)]
+          (when (= issue.severity severity) (add issue.message)))))
+    (when (> (length messages) 0) (table.concat messages "\n"))))
+
 (fn cli-error [data res]
-  (or (and data data.globalError)
-      (and data data.results (. data.results 1)
-           (. data.results 1 :error))
+  (or (preview-issues data :ERROR)
       (vim.trim (.. (or res.stderr "") "\n" (or res.stdout "")))))
 
 (var pick-preview nil)
@@ -747,7 +758,10 @@
                                                                                         data.results)
                                                                                    []))]
                                                           (when r.imagePath r))]
-                                            (if (and data data.success
+                                            (let [warnings (preview-issues data :WARNING)]
+                                              (when warnings (notify warnings vim.log.levels.WARN)))
+                                            (if (and data (= res.code 0) data.success
+                                                     (not (preview-issues data :ERROR))
                                                      (> (length results) 0))
                                                 (do
                                                   (progress (.. "Rendered " name)

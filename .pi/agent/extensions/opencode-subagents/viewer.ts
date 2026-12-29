@@ -255,7 +255,7 @@ class ChildViewer implements Component, Focusable {
 		private readonly fallbackCwd: string,
 		private readonly images: ImageSettings,
 		start: string,
-		private readonly done: () => void,
+		private readonly close: (current: string) => void,
 	) {
 		this.current = start;
 		this.input.onSubmit = (value) => this.submit(value);
@@ -279,6 +279,10 @@ class ChildViewer implements Component, Focusable {
 
 	dispose(): void {
 		clearInterval(this.timer);
+	}
+
+	private done(): void {
+		this.close(this.current);
 	}
 
 	private get child(): ChildSummary | undefined {
@@ -565,12 +569,12 @@ export async function openChildViewer(
 	actions: ChildActions,
 	sessionFile: string,
 	images: ImageSettings,
-): Promise<void> {
+): Promise<string> {
 	let viewer: ChildViewer | undefined;
 	try {
-		await ctx.ui.custom<void>(
+		return await ctx.ui.custom<string>(
 			(tui, theme, _keybindings, done) => {
-				viewer = new ChildViewer(tui, theme, registry, actions, ctx.cwd, images, sessionFile, () => done());
+				viewer = new ChildViewer(tui, theme, registry, actions, ctx.cwd, images, sessionFile, done);
 				return viewer;
 			},
 			{ overlay: true, overlayOptions: { anchor: "top-left", width: "100%", maxHeight: "100%", margin: 0 } },

@@ -8,6 +8,12 @@
     "a": {
       "command": "/subagent-sessions"
     },
+    "]": {
+      "command": "/subagent-next"
+    },
+    "[": {
+      "command": "/subagent-previous"
+    },
     "l": {
       "command": "/resume"
     },

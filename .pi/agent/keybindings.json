@@ -41,5 +41,6 @@
     "ctrl+g"
   ],
   "tui.altScreen.lineUp": "ctrl+alt+y",
-  "tui.altScreen.lineDown": "ctrl+alt+e"
+  "tui.altScreen.lineDown": "ctrl+alt+e",
+  "tui.editor.cursorLeft": "left"
 }

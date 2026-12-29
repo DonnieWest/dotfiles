@@ -14,7 +14,7 @@ if (!/(?:from\s*['"](?:lit|lit-element|lit-html)(?:\/[^'"]*)?['"]|\bLitElement\b
 }
 
 const lit = require(analyzerRoot);
-const ts = require(path.join(analyzerRoot, 'node_modules/typescript'));
+const ts = require(require.resolve('typescript', {paths: [analyzerRoot]}));
 
 function compilerOptions(start) {
   const configPath = ts.findConfigFile(path.dirname(start), fs.existsSync, 'tsconfig.json');

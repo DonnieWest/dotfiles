@@ -3,31 +3,15 @@
  :config #(let [lint (require :lint)
                 severity {:error vim.diagnostic.severity.ERROR
                           :warning vim.diagnostic.severity.WARN}]
-            (local eslint-cache {})
-
-            (fn resolve-eslint []
-              (let [start (vim.fs.dirname (vim.api.nvim_buf_get_name 0))
-                    cached (. eslint-cache start)]
-                (if (not= cached nil)
-                    (if cached cached nil)
-                    (let [matches (vim.fs.find :node_modules/.bin/eslint
-                                               {:path start
-                                                :upward true
-                                                :type :file})
-                          global-eslint (vim.fn.exepath :eslint)
-                          command (or (. matches 1)
-                                      (and (not= global-eslint "")
-                                           global-eslint))]
-                      (tset eslint-cache start (or command false))
-                      command))))
-
+            (local js (require :custom.js-tools))
             (set lint.linters.lit_analyzer
                  {:cmd :node
                   :args [(or vim.g.lit_analyzer_script
                              (.. (vim.fn.stdpath :config)
                                  :/scripts/lit-analyzer.js))
                          (fn []
-                           (vim.fn.fnamemodify (assert (vim.uv.fs_realpath (vim.fn.exepath :lit-analyzer))
+                           (vim.fn.fnamemodify (assert (vim.uv.fs_realpath (js.bin 0
+                                                                                   :lit-analyzer))
                                                        "Could not resolve lit-analyzer")
                                                ":h"))]
                   :stdin false
@@ -48,11 +32,16 @@
                                                    : message
                                                    :source :lit-analyzer}))))
                               diagnostics))})
-            (set lint.linters.eslint.cmd #(or (resolve-eslint) :eslint))
+            (set lint.linters.oxlint.cmd #(or (js.bin 0 :oxlint) :oxlint))
+            (set lint.linters.eslint.cmd #(or (js.bin 0 :eslint) :eslint))
             (vim.api.nvim_create_autocmd [:BufWritePost]
                                          {:pattern [:*.fnl
                                                     :*.js
                                                     :*.jsx
+                                                    :*.mjs
+                                                    :*.cjs
+                                                    :*.mts
+                                                    :*.cts
                                                     :*.ts
                                                     :*.tsx
                                                     :*.kt
@@ -80,13 +69,33 @@
                                                                                  :javascript.jsx
                                                                                  :typescript.tsx]
                                                                                 vim.bo.filetype)
-                                                          (when (resolve-eslint)
-                                                            (table.insert names
-                                                                          :eslint))
-                                                          (when (> (vim.fn.executable :lit-analyzer)
-                                                                   0)
-                                                            (table.insert names
-                                                                          :lit_analyzer)))
+                                                          (local ox-root
+                                                                 (js.oxlint-root 0))
+                                                          (if (and ox-root
+                                                                   (js.bin 0
+                                                                           :oxlint))
+                                                              (lint.try_lint :oxlint
+                                                                             {:cwd ox-root})
+                                                              (vim.diagnostic.reset (lint.get_namespace :oxlint)
+                                                                                    0))
+                                                          (if (and (not (. (vim.lsp.get_clients {:bufnr 0
+                                                                                                 :name :eslint})
+                                                                           1))
+                                                                   (js.bin 0
+                                                                           :eslint)
+                                                                   (. (js.project 0)
+                                                                      :eslint))
+                                                              (table.insert names
+                                                                            :eslint)
+                                                              (vim.diagnostic.reset (lint.get_namespace :eslint)
+                                                                                    0))
+                                                          (if (and (js.bin 0
+                                                                           :lit-analyzer)
+                                                                   (js.lit-source? 0))
+                                                              (table.insert names
+                                                                            :lit_analyzer)
+                                                              (vim.diagnostic.reset (lint.get_namespace :lit_analyzer)
+                                                                                    0)))
                                                         (when (> (length names)
                                                                  0)
                                                           (lint.try_lint names))))})

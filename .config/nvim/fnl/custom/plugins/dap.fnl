@@ -21,6 +21,10 @@
            (let [dap (require :dap)
                  dap-view (require :dap-view)
                  dap-vscode-js (require :dap-vscode-js)
+                 js (require :custom.js-tools)
+                 package-root #(js.package-root 0)
+                 browser-url #(or vim.b.js_debug_url vim.g.js_debug_url
+                                  "http://localhost:5173")
                  nearest-file (fn [name]
                                 (let [start (vim.fs.dirname (vim.api.nvim_buf_get_name 0))
                                       matches (vim.fs.find name
@@ -47,7 +51,11 @@
                     :request :launch
                     :name "Launch current file"
                     :program "${file}"
-                    :cwd "${workspaceFolder}"
+                    :runtimeExecutable #(or vim.b.js_runtime
+                                            (and (vim.bo.filetype:match "^typescript")
+                                                 (js.bin 0 :tsx))
+                                            :node)
+                    :cwd package-root
                     :console :integratedTerminal
                     :sourceMaps true
                     :skipFiles [:<node_internals>/** :node_modules/**]}
@@ -56,15 +64,39 @@
                     :name "Attach to Node process"
                     :processId (fn []
                                  ((. (require :dap.utils) :pick_process)))
-                    :cwd "${workspaceFolder}"
+                    :cwd package-root
                     :sourceMaps true
                     :skipFiles [:<node_internals>/** :node_modules/**]}
                    {:type :pwa-chrome
                     :request :attach
-                    :name "Attach to Chrome (Vite)"
+                    :name "Attach to Chrome"
                     :port 9222
-                    :url "http://localhost:5173"
-                    :webRoot "${workspaceFolder}"
+                    :url browser-url
+                    :webRoot package-root
+                    :sourceMaps true}
+                   {:type :pwa-chrome
+                    :request :launch
+                    :name "Launch Chrome"
+                    :url browser-url
+                    :webRoot package-root
+                    :sourceMaps true}
+                   {:type :pwa-node
+                    :request :launch
+                    :name "Debug Node test file"
+                    :runtimeExecutable :node
+                    :runtimeArgs [:--test]
+                    :program "${file}"
+                    :cwd package-root
+                    :autoAttachChildProcesses true
+                    :sourceMaps true}
+                   {:type :pwa-node
+                    :request :launch
+                    :name "Debug package script"
+                    :runtimeExecutable #(. (js.project 0) :manager)
+                    :runtimeArgs #[:run (vim.fn.input "Script: ")]
+                    :cwd package-root
+                    :console :integratedTerminal
+                    :autoAttachChildProcesses true
                     :sourceMaps true}
                    {:type :pwa-node
                     :request :launch

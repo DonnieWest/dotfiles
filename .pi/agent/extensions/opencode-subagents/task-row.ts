@@ -155,7 +155,7 @@ function glyph(theme: Theme, status: Row["status"]): string {
  * (`Scout Subagent — task`) and one compact row per child. The original
  * pi-subagents rendering stays available through the expand key.
  */
-export function registerTaskRow(pi: ExtensionAPI, onOpen: (sessionFile: string) => void): void {
+export function registerTaskRow(pi: ExtensionAPI, onOpen: (sessionFile: string) => void, detachShortcut?: string): void {
 	pi.registerToolRenderer((toolName, next) => {
 		if (toolName !== "subagent") return next();
 		const original = next();
@@ -204,6 +204,14 @@ export function registerTaskRow(pi: ExtensionAPI, onOpen: (sessionFile: string) 
 				if (rows.length > MAX_ROWS) {
 					lines.push(theme.fg("dim", `    +${rows.length - MAX_ROWS} more`));
 					targets.push(undefined);
+				}
+				// pi-subagents can only detach a foreground run with a single child.
+				const args = (context.args ?? {}) as TaskArgs;
+				const singleRun = single && !Array.isArray(args.tasks) && !Array.isArray(args.options?.chain);
+				const row = rows[0];
+				if (detachShortcut && singleRun && row && options.isPartial && (row.status === "running" || row.status === "pending")) {
+					lines.push(`    ${theme.fg("text", detachShortcut)} ${theme.fg("dim", "run in background")}`);
+					targets.push(row.sessionFile);
 				}
 				return new TaskLines(lines, targets, onOpen);
 			},

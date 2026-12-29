@@ -7,6 +7,8 @@
         :<leader>ts
         :<leader>to
         :<leader>tO
+        :<leader>tl
+        :<leader>tw
         :<leader>tx]
  :dependencies [:nvim-neotest/neotest-jest
                 :marilari88/neotest-vitest
@@ -40,4 +42,6 @@
                     "Open test output")
                (map :<leader>tO #(neotest.output_panel.toggle)
                     "Toggle test output panel")
+               (map :<leader>tl #(neotest.run.run_last) "Repeat last test")
+               (map :<leader>tw #(neotest.watch.toggle) "Watch nearest test")
                (map :<leader>tx #(neotest.run.stop) "Stop test"))))}

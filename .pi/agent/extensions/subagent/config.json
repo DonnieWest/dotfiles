@@ -4,6 +4,7 @@
   "fleetView": false,
   "fleetViewPlacement": "belowEditor",
   "asyncWidget": false,
+  "foregroundDetachShortcut": "ctrl+b",
   "timeoutMs": 1800000,
   "toolTimeoutMs": 600000,
   "maxSubagentSpawnsPerSession": 20,

@@ -43,6 +43,7 @@
                                                                             result
                                                                             ctx
                                                                             config))
+                 js (require :custom.js-tools)
                  servers {:fennel_ls {}
                           ;; Android layouts, manifests, values and drawables
                           :android_xml (require :custom.android-xml)
@@ -78,7 +79,17 @@
                           :jsonls {:settings {:json {:schemas ((. (require :schemastore)
                                                                   :json :schemas))
                                                      :validate {:enable true}}}}
-                          :tsc {:handlers {[:textDocument/publishDiagnostics] filter-ts7016}
+                          :tsc {:handlers {:textDocument/publishDiagnostics filter-ts7016
+                                           :textDocument/diagnostic (fn [err
+                                                                         result
+                                                                         ctx]
+                                                                      (when (and result
+                                                                                 result.items)
+                                                                        (set result.items
+                                                                             (filter-ts7016-diagnostics result.items)))
+                                                                      (vim.lsp.diagnostic.on_diagnostic err
+                                                                                                        result
+                                                                                                        ctx))}
                                 :settings {:js/ts {:inlayHints {:parameterNames {:enabled :literals
                                                                                  :suppressWhenArgumentMatchesName true}
                                                                 :parameterTypes {:enabled false}
@@ -87,14 +98,15 @@
                                                                 :functionLikeReturnTypes {:enabled true}
                                                                 :enumMemberValues {:enabled false}}}
                                            :typescript {:preferences {:importModuleSpecifier :relative}}}}
-                          :custom_elements_ls {:filetypes [:html
+                          :custom_elements_ls {:root_dir js.elements-root
+                                               :filetypes [:html
                                                            :javascript
                                                            :javascriptreact
                                                            :javascript.jsx
                                                            :typescript
                                                            :typescriptreact
                                                            :typescript.tsx]
-                                               :handlers {[:textDocument/publishDiagnostics] (fn [])}}}
+                                               :handlers {:textDocument/publishDiagnostics (fn [])}}}
                  on-attach (fn [client bufnr]
                              ;; navic only supports one client per buffer and
                              ;; needs documentSymbol support
@@ -230,6 +242,18 @@
                                                        nil)})
              ;; blink.cmp's plugin/ file already merges its capabilities into
              ;; vim.lsp.config('*'), so no per-server capabilities are needed.
+             ;; Global npm: @t1ckbase/vscode-langservers-extracted
+             ;; Keep lspconfig's ESLint config detection and FixAll command.
+             (local exe (vim.fn.exepath :vscode-eslint-language-server))
+             (when (not= exe "")
+               (vim.lsp.config :eslint
+                               {:cmd [exe :--stdio]
+                                :filetypes [:javascript
+                                            :typescript
+                                            :javascriptreact
+                                            :typescriptreact]
+                                :settings {:format false}})
+               (vim.lsp.enable :eslint))
              (each [server config (pairs servers)]
                (vim.lsp.config server
                                (vim.tbl_extend :force config

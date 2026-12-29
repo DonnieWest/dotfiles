@@ -21,7 +21,9 @@ class ChildPicker implements Component {
 		private readonly registry: ChildRegistry,
 		private readonly actions: ChildActions,
 		private readonly done: (sessionFile: string | undefined) => void,
+		activeOnly: boolean,
 	) {
+		this.activeOnly = activeOnly;
 		this.refresh();
 		const running = this.children.findLastIndex(isActive);
 		this.selected = running >= 0 ? running : Math.max(0, this.children.length - 1);
@@ -113,11 +115,16 @@ class ChildPicker implements Component {
 	}
 }
 
-export async function pickChild(ctx: ExtensionContext, registry: ChildRegistry, actions: ChildActions): Promise<string | undefined> {
+export async function pickChild(
+	ctx: ExtensionContext,
+	registry: ChildRegistry,
+	actions: ChildActions,
+	activeOnly = false,
+): Promise<string | undefined> {
 	let picker: ChildPicker | undefined;
 	try {
 		return await ctx.ui.custom<string | undefined>((tui, theme, _keybindings, done) => {
-			picker = new ChildPicker(tui, theme, registry, actions, done);
+			picker = new ChildPicker(tui, theme, registry, actions, done, activeOnly);
 			return picker;
 		});
 	} finally {

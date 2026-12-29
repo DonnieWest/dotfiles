@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type ExtensionAPI, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { type TUI, type TuiMouseEvent, type TuiMouseEventResult, truncateToWidth } from "@earendil-works/pi-tui";
 
-import { ChildRegistry, type ChildSummary, isActive } from "./children.ts";
+import { ChildRegistry, type ChildSummary, isActive, titleCase } from "./children.ts";
 import { pickChild } from "./picker.ts";
 import { registerTaskRow } from "./task-row.ts";
 import { type ChildActions, openChildViewer, statusGlyph } from "./viewer.ts";
@@ -11,6 +13,16 @@ import { type ChildActions, openChildViewer, statusGlyph } from "./viewer.ts";
 const CHILD_FIRST_EVENT = "opencode:session.child.first";
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_workflow"]);
 const REFRESH_EVENTS = ["subagent:jobs-changed", "subagent:async-started", "subagent:async-complete", "subagent:child-status"];
+
+/** pi-subagents registers this key itself; the Task row only advertises it. */
+function detachShortcut(): string | undefined {
+	try {
+		const config = JSON.parse(readFileSync(join(getAgentDir(), "extensions", "subagent", "config.json"), "utf8")) as { foregroundDetachShortcut?: unknown };
+		return typeof config.foregroundDetachShortcut === "string" ? config.foregroundDetachShortcut : undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 interface RpcReply {
 	success?: boolean;
@@ -27,6 +39,7 @@ export default function opencodeSubagents(pi: ExtensionAPI): void {
 	let frame = 0;
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let surface: "picker" | "viewer" | undefined;
+	let lastViewed: string | undefined;
 	const unsubscribers: Array<() => void> = [];
 
 	function rpc(method: string, params: Record<string, unknown>): Promise<unknown> {
@@ -82,9 +95,10 @@ export default function opencodeSubagents(pi: ExtensionAPI): void {
 		const ctx = context;
 		if (!ctx || ctx.mode !== "tui" || surface) return;
 		surface = "viewer";
+		lastViewed = sessionFile;
 		try {
 			const terminal = pi.getSettings().terminal;
-			await openChildViewer(ctx, registry, actions, sessionFile, {
+			lastViewed = await openChildViewer(ctx, registry, actions, sessionFile, {
 				showImages: terminal?.showImages ?? true,
 				imageWidthCells: terminal?.imageWidthCells ?? 60,
 			});
@@ -94,13 +108,13 @@ export default function opencodeSubagents(pi: ExtensionAPI): void {
 		}
 	}
 
-	async function openPicker(): Promise<void> {
+	async function openPicker(activeOnly = false): Promise<void> {
 		const ctx = context;
 		if (!ctx || ctx.mode !== "tui" || surface) return;
 		surface = "picker";
 		let chosen: string | undefined;
 		try {
-			chosen = await pickChild(ctx, registry, actions);
+			chosen = await pickChild(ctx, registry, actions, activeOnly);
 		} finally {
 			surface = undefined;
 		}
@@ -140,29 +154,85 @@ export default function opencodeSubagents(pi: ExtensionAPI): void {
 		);
 	}
 
-	registerTaskRow(pi, (sessionFile) => void openViewer(sessionFile));
+	registerTaskRow(pi, (sessionFile) => void openViewer(sessionFile), detachShortcut());
+
+	function ready(ctx: ExtensionContext): boolean {
+		context = ctx;
+		if (ctx.mode !== "tui") {
+			ctx.ui.notify("Subagent sessions need interactive mode; use subagent_status instead.", "error");
+			return false;
+		}
+		update(true);
+		if (children.length > 0) return true;
+		ctx.ui.notify("No subagents have run in this session yet.", "info");
+		return false;
+	}
+
+	const matches = (query: string) => (child: ChildSummary) => child.agent.toLowerCase() === query || child.runId.startsWith(query);
+
+	async function step(delta: number, ctx: ExtensionContext): Promise<void> {
+		if (!ready(ctx)) return;
+		const index = children.findIndex((child) => child.sessionFile === lastViewed);
+		const next = index < 0 ? children.at(-1) : children[(index + delta + children.length) % children.length];
+		if (next) await openViewer(next.sessionFile);
+	}
+
+	pi.registerCommand("subagent-next", {
+		description: "Open the next subagent session after the one last viewed",
+		handler: async (_args, ctx) => step(1, ctx),
+	});
+
+	pi.registerCommand("subagent-previous", {
+		description: "Open the subagent session before the one last viewed",
+		handler: async (_args, ctx) => step(-1, ctx),
+	});
+
+	pi.registerCommand("subagents-active", {
+		description: "Browse only running subagents",
+		handler: async (_args, ctx) => {
+			if (ready(ctx)) await openPicker(true);
+		},
+	});
+
+	pi.registerCommand("subagent-interrupt", {
+		description: "Interrupt a running subagent; optional agent name or run id",
+		handler: async (args, ctx) => {
+			if (!ready(ctx)) return;
+			const query = args.trim().toLowerCase();
+			const candidates = children.filter(isActive).filter(query ? matches(query) : () => true);
+			if (candidates.length === 0) {
+				ctx.ui.notify(query ? `No running subagent matches "${args.trim()}".` : "No subagents are running.", "info");
+				return;
+			}
+			let child: ChildSummary | undefined = candidates[0];
+			if (candidates.length > 1) {
+				const labels = candidates.map((candidate) => `${titleCase(candidate.agent)}: ${candidate.task} (${candidate.runId.slice(0, 8)})`);
+				const picked = await ctx.ui.select("Interrupt which subagent?", labels);
+				child = picked === undefined ? undefined : candidates[labels.indexOf(picked)];
+			}
+			if (!child) return;
+			if (!(await ctx.ui.confirm(`Interrupt ${titleCase(child.agent)}?`, child.task))) return;
+			try {
+				ctx.ui.notify(await actions.interrupt(child), "info");
+			} catch (error) {
+				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+			}
+			update(true);
+		},
+	});
 
 	pi.registerCommand("subagent-sessions", {
 		description: "Browse subagent sessions (OpenCode-style); optional agent name opens its latest session",
 		handler: async (args, ctx) => {
-			context = ctx;
-			if (ctx.mode !== "tui") {
-				ctx.ui.notify("Subagent sessions need interactive mode; use subagent_status instead.", "error");
-				return;
-			}
-			update(true);
+			if (!ready(ctx)) return;
 			const query = args.trim().toLowerCase();
 			if (query) {
-				const match = [...children].reverse().find((child) => child.agent.toLowerCase() === query || child.runId.startsWith(query));
+				const match = [...children].reverse().find(matches(query));
 				if (!match) {
 					ctx.ui.notify(`No subagent session matches "${args.trim()}".`, "warning");
 					return;
 				}
 				await openViewer(match.sessionFile);
-				return;
-			}
-			if (children.length === 0) {
-				ctx.ui.notify("No subagents have run in this session yet.", "info");
 				return;
 			}
 			await openPicker();
